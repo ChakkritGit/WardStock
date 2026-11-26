@@ -1,7 +1,5 @@
 package com.thanes.wardstock.screens.manage.user
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +43,6 @@ import com.thanes.wardstock.ui.components.appbar.AppBar
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @Composable
 fun ManageFinger(
   navController: NavHostController,
@@ -143,9 +140,9 @@ fun ManageFinger(
                   navController.navigate(Routes.AddFingerprint.route)
                 }
               },
-              enabled = userSharedViewModel.fingerprintList?.size!! < 5
+              enabled = (userSharedViewModel.fingerprintList?.size ?: 0) < 5
             )
-            .alpha(if (userSharedViewModel.fingerprintList?.size!! < 5) 1f else 0.5f),
+            .alpha(if ((userSharedViewModel.fingerprintList?.size ?: 0) < 5) 1f else 0.5f),
           colors = CardDefaults.cardColors(Colors.BlueGrey120),
           shape = RoundedCornerShape(RoundRadius.Large),
           border = BorderStroke(1.dp, color = Colors.BlueGrey80),

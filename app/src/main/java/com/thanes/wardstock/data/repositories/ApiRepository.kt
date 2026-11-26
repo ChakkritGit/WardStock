@@ -290,7 +290,7 @@ object ApiRepository {
     comment: String
   ): Response<ApiResponse<InventoryModel>> {
     val request = InventoryRequest(
-      position = position!!,
+      position = requireNotNull(position) { "position is required" },
       min = min,
       max = max,
       machineId = machineId,
@@ -337,10 +337,10 @@ object ApiRepository {
     inventories: List<InventoryItem>?
   ): Response<ApiResponse<String>> {
     val request = GroupInventoryRequest(
-      drugId = drugId!!,
+      drugId = requireNotNull(drugId) { "drugId is required" },
       groupMin = groupMin,
       groupMax = groupMax,
-      inventories = inventories!!
+      inventories = requireNotNull(inventories) { "inventories is required" }
     )
 
     return createApiWithAuth().createGroup(request)
@@ -354,10 +354,10 @@ object ApiRepository {
     inventories: List<InventoryItem>?
   ): Response<ApiResponse<String>> {
     val request = GroupInventoryRequest(
-      drugId = drugId!!,
+      drugId = requireNotNull(drugId) { "drugId is required" },
       groupMin = groupMin,
       groupMax = groupMax,
-      inventories = inventories!!
+      inventories = requireNotNull(inventories) { "inventories is required" }
     )
 
     return createApiWithAuth().updateGroup(groupId, request)

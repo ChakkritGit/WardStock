@@ -1,8 +1,6 @@
 package com.thanes.wardstock.screens.fvverify
 
 import android.graphics.Bitmap
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
@@ -69,7 +67,6 @@ import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @Composable
 fun FvVerifyScreen(navController: NavHostController, fingerVienViewModel: FingerVeinViewModel) {
   var canClick by remember { mutableStateOf(true) }
@@ -262,7 +259,6 @@ fun MainDisplay(
   }
 }
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @Composable
 fun MinimalControlPanel(
   userId: String, onUserIdChange: (String) -> Unit, viewModel: FingerVeinViewModel

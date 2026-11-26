@@ -3,7 +3,6 @@ package com.thanes.wardstock.ui.components.internet
 import android.app.Activity
 import android.content.Context
 import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,6 @@ import com.thanes.wardstock.ui.theme.RoundRadius
 import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
 import kotlin.system.exitProcess
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun NoInternetComposable(navController: NavHostController, context: Context) {
   var showDispenseTestTool by remember { mutableStateOf(false) }

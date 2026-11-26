@@ -3,9 +3,7 @@ package com.thanes.wardstock.utils
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,9 +12,13 @@ import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.services.jna.FingerVeinLib
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class FingerVien : FingerVeinLib() {
+  // Native JNA callbacks arrive on non-main threads; UI state updates are posted to Main via this scope.
+  private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
   val imageBitmap = mutableStateOf<Bitmap?>(null)
   val logMessages = mutableStateListOf<String>()
   val isEnrolling = mutableStateOf(false)
@@ -37,10 +39,9 @@ class FingerVien : FingerVeinLib() {
     super.sys_init(applicationContext)
   }
 
-  @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
   fun updateMsg(msg: String) {
     if (logMessages.size > 100) {
-      logMessages.removeLast()
+      logMessages.removeAt(logMessages.lastIndex)
     }
     logMessages.add(0, msg)
   }
@@ -118,19 +119,19 @@ class FingerVien : FingerVeinLib() {
         val score = scoreString.toDouble()
         onVerificationScoreUpdated?.invoke(score)
       } catch (e: NumberFormatException) {
-        CoroutineScope(Dispatchers.Main).launch {
+        mainScope.launch {
           updateMsg(translateMessage(trimmedLog))
         }
       }
     } else {
-      CoroutineScope(Dispatchers.Main).launch {
+      mainScope.launch {
         updateMsg(translateMessage(trimmedLog))
       }
     }
   }
 
   val cbGrab = LibFvHelper.CbGrabImpl { imgBuf, bufLen ->
-    CoroutineScope(Dispatchers.Main).launch {
+    mainScope.launch {
       showFvImg(imgBuf, bufLen)
     }
   }
@@ -140,7 +141,7 @@ class FingerVien : FingerVeinLib() {
   }
 
   val cbEnrollFeature = LibFvHelper.CbEnrollFeatureImpl { uid, uname, buf, bufLen ->
-    CoroutineScope(Dispatchers.Main).launch {
+    mainScope.launch {
       if (bufLen > 0) {
         lastEnrolledTemplate.value = userHandler.base64Encode(buf, bufLen)
         userHandler.addUser(uid, uname, buf, bufLen)
@@ -162,7 +163,7 @@ class FingerVien : FingerVeinLib() {
 
   val cbVerify = LibFvHelper.CbVerifyImpl { uid, uname, _, _, _, _ ->
     onVerificationResult?.invoke(uid.isNotEmpty())
-    CoroutineScope(Dispatchers.Main).launch {
+    mainScope.launch {
       val success = uid.isNotEmpty()
       val message = if (success) {
         val displayName = uname.ifEmpty { "ผู้ใช้ไม่ระบุชื่อ" }
@@ -179,7 +180,7 @@ class FingerVien : FingerVeinLib() {
     private val apiScope = CoroutineScope(Dispatchers.IO)
     override fun loadUser() {
       Log.d("UserApiHandler", "loadUser() called. Fetching data from API...")
-      CoroutineScope(Dispatchers.Main).launch {
+      mainScope.launch {
         updateMsg("กำลังโหลดข้อมูลลายนิ้วมือ...")
       }
       apiScope.launch {
@@ -195,17 +196,17 @@ class FingerVien : FingerVeinLib() {
                 fv_load(bioData.id, bioData.userName, featurePointer, featureSize)
                 loadCount++
               } catch (e: Exception) {
-                CoroutineScope(Dispatchers.Main).launch {
+                mainScope.launch {
                   updateMsg("ประมวลผลข้อมูลของ ${bioData.id} ล้มเหลว")
                 }
               }
             }
-            CoroutineScope(Dispatchers.Main).launch {
+            mainScope.launch {
               updateMsg("โหลดข้อมูล $loadCount รายการสำเร็จ!")
             }
           } else {
             val errorJson = response.errorBody()?.string()
-            CoroutineScope(Dispatchers.Main).launch {
+            mainScope.launch {
               updateMsg(
                 "โหลดข้อมูลล้มเหลว: ${response.code()} ${
                   parseErrorMessage(
@@ -217,7 +218,7 @@ class FingerVien : FingerVeinLib() {
             }
           }
         } catch (e: Exception) {
-          CoroutineScope(Dispatchers.Main).launch {
+          mainScope.launch {
             updateMsg("การเชื่อมต่อล้มเหลว: ${parseExceptionMessage(e)}")
           }
         }
@@ -226,7 +227,7 @@ class FingerVien : FingerVeinLib() {
 
     override fun addUser(uid: String, uname: String, buf: Pointer, bufLen: Int) {
       fv_load(uid, uname, buf, bufLen)
-      CoroutineScope(Dispatchers.Main).launch {
+      mainScope.launch {
         updateMsg("เพิ่ม '$uname' เข้าสู่ Cache ชั่วคราว")
       }
     }

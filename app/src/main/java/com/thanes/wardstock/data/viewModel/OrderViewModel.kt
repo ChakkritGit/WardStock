@@ -8,7 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.thanes.wardstock.data.models.OrderModel
 import com.thanes.wardstock.data.repositories.ApiRepository
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.launch
 
@@ -32,8 +32,7 @@ class OrderViewModel(application: Application) : AndroidViewModel(application) {
         if (response.isSuccessful) {
           orderState = response.body()?.data
         } else {
-          val errorJson = response.errorBody()?.string()
-          val message = parseErrorMessage(response.code(), errorJson)
+          val message = response.errorMessage()
           errorMessage = message
         }
       } catch (e: Exception) {
@@ -54,8 +53,7 @@ class OrderViewModel(application: Application) : AndroidViewModel(application) {
         if (response.isSuccessful) {
           orderState = response.body()?.data
         } else {
-          val errorJson = response.errorBody()?.string()
-          val message = parseErrorMessage(response.code(), errorJson)
+          val message = response.errorMessage()
           errorMessage = message
         }
       } catch (e: Exception) {

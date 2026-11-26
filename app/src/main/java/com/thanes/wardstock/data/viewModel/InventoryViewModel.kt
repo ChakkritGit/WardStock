@@ -9,7 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.thanes.wardstock.data.models.InventoryExitsModel
 import com.thanes.wardstock.data.models.InventoryModel
 import com.thanes.wardstock.data.repositories.ApiRepository
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.launch
 
@@ -47,8 +47,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         if (response.isSuccessful) {
           inventoryState = response.body()?.data ?: emptyList()
         } else {
-          val errorJson = response.errorBody()?.string()
-          val message = parseErrorMessage(response.code(), errorJson)
+          val message = response.errorMessage()
           errorMessage = message
         }
       } catch (e: Exception) {
@@ -69,8 +68,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         if (response.isSuccessful) {
           inventoryExitsState = response.body()?.data ?: emptyList()
         } else {
-          val errorJson = response.errorBody()?.string()
-          val message = parseErrorMessage(response.code(), errorJson)
+          val message = response.errorMessage()
           errorMessage = message
         }
       } catch (e: Exception) {

@@ -2,6 +2,7 @@ package com.thanes.wardstock.utils
 
 import android.util.Log
 import org.json.JSONObject
+import retrofit2.Response
 
 fun parseErrorMessage(responseCode: Int, errorJson: String?): String {
   return try {
@@ -17,6 +18,8 @@ fun parseErrorMessage(responseCode: Int, errorJson: String?): String {
     }
   }
 }
+
+fun Response<*>.errorMessage(): String = parseErrorMessage(code(), errorBody()?.string())
 
 fun parseExceptionMessage(e: Exception): String {
   return when (e) {

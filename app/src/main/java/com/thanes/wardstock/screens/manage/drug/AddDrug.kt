@@ -17,7 +17,7 @@ import com.thanes.wardstock.data.viewModel.DrugViewModel
 import com.thanes.wardstock.services.upload.uriToMultipartBodyPart
 import com.thanes.wardstock.ui.components.appbar.AppBar
 import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import java.time.format.DateTimeFormatter
 
@@ -78,13 +78,17 @@ fun AddDrug(
           isLoading = true
 
           val imagePart = uriToMultipartBodyPart(context, uri)
+          if (imagePart == null) {
+            errorMessage = completeFieldMessage
+            return@DrugFormScreen false
+          }
 
           val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
           val formattedDrugLot = formState.drugLot.format(formatter)
           val formattedDrugExpire = formState.drugExpire.format(formatter)
 
           val response = ApiRepository.createDrugWithImage(
-            imagePart = imagePart!!,
+            imagePart = imagePart,
             drugCode = formState.drugCode,
             drugName = formState.drugName,
             unit = formState.unit,
@@ -102,8 +106,7 @@ fun AddDrug(
             navController.popBackStack()
             true
           } else {
-            val errorJson = response.errorBody()?.string()
-            val message = parseErrorMessage(response.code(), errorJson)
+            val message = response.errorMessage()
             errorMessage = message
             false
           }

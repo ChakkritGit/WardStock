@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
@@ -155,7 +154,6 @@ fun DispenseTestToolList(navController: NavHostController) {
   }
 }
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun DispenseTestTool(navController: NavHostController, context: Context) {
   val app = context.applicationContext as App
@@ -840,7 +838,6 @@ fun LiftPosition(app: App) {
 }
 
 @SuppressLint("ContextCastToActivity")
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SlotGridWithBottomSheet(app: App, context: Context) {

@@ -2,9 +2,7 @@ package com.thanes.wardstock.screens.manage.user
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +64,7 @@ import com.thanes.wardstock.ui.components.utils.GradientButton
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
 import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,8 +119,7 @@ fun EditFingerprint(
             errorMessage = message ?: "Successfully"
             userSharedViewModel.fetchUserFingerprint(it?.userId ?: "")
           } else {
-            val errorJson = response.errorBody()?.string()
-            val message = parseErrorMessage(response.code(), errorJson)
+            val message = response.errorMessage()
             errorMessage = message
           }
         } catch (e: Exception) {
@@ -137,7 +134,6 @@ fun EditFingerprint(
     }
   }
 
-  @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
   fun removeFinger() {
     if (isLoading) return
 
@@ -155,8 +151,7 @@ fun EditFingerprint(
             fingerVeinViewModel.reloadAllBiometrics()
             userSharedViewModel.fetchUser()
           } else {
-            val errorJson = response.errorBody()?.string()
-            val message = parseErrorMessage(response.code(), errorJson)
+            val message = response.errorMessage()
             errorMessage = message
           }
         } catch (e: Exception) {

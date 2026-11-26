@@ -1,9 +1,7 @@
 package com.thanes.wardstock.screens.manage.user
 
 import android.content.Context
-import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +51,7 @@ import com.thanes.wardstock.ui.components.loading.LoadingDialog
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
 import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.launch
 
@@ -62,7 +60,6 @@ data class BiometricData(
   val description: String? = "Fingerprint"
 )
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddFingerprint(
@@ -83,7 +80,8 @@ fun AddFingerprint(
 
   fun handleAddFingerprint() {
     if (isLoading) return
-    if (description.isBlank() || featureData.isNullOrBlank()) {
+    val feature = featureData
+    if (description.isBlank() || feature.isNullOrBlank()) {
       Toast.makeText(context, "กรุณาสแกนลายนิ้วมือและใส่คำอธิบาย", Toast.LENGTH_SHORT).show()
       return
     }
@@ -93,7 +91,7 @@ fun AddFingerprint(
       try {
         val response = ApiRepository.addFingerprint(
           userId = userSharedViewModel.selectedUser?.id ?: "",
-          featureData = featureData!!,
+          featureData = feature,
           description = description
         )
 
@@ -103,8 +101,7 @@ fun AddFingerprint(
           userSharedViewModel.fetchUserFingerprint(userSharedViewModel.selectedUser?.id ?: "")
           navController.popBackStack()
         } else {
-          val errorJson = response.errorBody()?.string()
-          errorMessage = parseErrorMessage(response.code(), errorJson)
+          errorMessage = response.errorMessage()
         }
       } catch (e: Exception) {
         errorMessage = parseExceptionMessage(e)

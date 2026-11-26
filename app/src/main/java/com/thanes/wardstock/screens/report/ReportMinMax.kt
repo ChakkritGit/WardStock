@@ -61,7 +61,7 @@ import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.ui.components.appbar.AppBar
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -302,8 +302,7 @@ fun ReportMinMax(navController: NavHostController) {
           inventoryListState = response.body()?.data ?: emptyList()
           pdfFile = generatePdf(response.body()?.data ?: emptyList())
         } else {
-          val errorJson = response.errorBody()?.string()
-          val message = parseErrorMessage(response.code(), errorJson)
+          val message = response.errorMessage()
           errorMessage = message
         }
       } catch (e: Exception) {
@@ -389,7 +388,7 @@ fun ReportMinMax(navController: NavHostController) {
         }
 
         pdfFile != null -> {
-          PdfLazyViewer(pdfFile!!)
+          pdfFile?.let { PdfLazyViewer(it) }
         }
 
         else -> {
@@ -433,8 +432,10 @@ fun PdfLazyViewer(pdfFile: File) {
           .background(Colors.BlueGrey100)
       ) {
         items(pageCount) { index ->
-          PdfPageItem(pdfRenderer!!, index) { visibleIndex ->
-            currentPage = visibleIndex + 1
+          pdfRenderer?.let { renderer ->
+            PdfPageItem(renderer, index) { visibleIndex ->
+              currentPage = visibleIndex + 1
+            }
           }
         }
       }
@@ -511,7 +512,8 @@ fun PdfPageItem(
     onVisible(pageIndex)
   }
 
-  if (bitmap == null) {
+  val currentBitmap = bitmap
+  if (currentBitmap == null) {
     Box(
       modifier = Modifier
         .fillMaxWidth()
@@ -536,7 +538,7 @@ fun PdfPageItem(
         .transformable(transformableState)
     ) {
       Image(
-        bitmap = bitmap!!.asImageBitmap(),
+        bitmap = currentBitmap.asImageBitmap(),
         contentDescription = "Page $pageIndex",
         modifier = Modifier
           .fillMaxWidth()

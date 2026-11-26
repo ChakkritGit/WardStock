@@ -1,8 +1,6 @@
 package com.thanes.wardstock.screens.manage.user
 
-import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -14,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
-import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.UserRole
 import com.thanes.wardstock.data.repositories.ApiRepository
@@ -23,11 +20,10 @@ import com.thanes.wardstock.data.viewModel.UserViewModel
 import com.thanes.wardstock.services.upload.uriToMultipartBodyPart
 import com.thanes.wardstock.ui.components.appbar.AppBar
 import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-@OptIn(ExperimentalGlideComposeApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddUser(
   navController: NavHostController,
@@ -89,9 +85,13 @@ fun AddUser(
           isLoading = true
 
           val imagePart = uriToMultipartBodyPart(context, uri)
+          if (imagePart == null) {
+            errorMessage = completeFieldMessage
+            return@UserFormScreen false
+          }
 
           val response = ApiRepository.createUserWithImage(
-            imagePart = imagePart!!,
+            imagePart = imagePart,
             username = formState.username,
             password = formState.password,
             display = formState.display,
@@ -105,8 +105,7 @@ fun AddUser(
             navController.popBackStack()
             true
           } else {
-            val errorJson = response.errorBody()?.string()
-            val message = parseErrorMessage(response.code(), errorJson)
+            val message = response.errorMessage()
             errorMessage = message
             false
           }

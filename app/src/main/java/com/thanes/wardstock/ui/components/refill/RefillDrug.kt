@@ -47,10 +47,9 @@ import com.thanes.wardstock.ui.components.appbar.AppBar
 import com.thanes.wardstock.ui.components.utils.GradientButton
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.utils.parseErrorMessage
+import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 @Composable
 fun RefillDrug(
@@ -84,14 +83,7 @@ fun RefillDrug(
         if (response.isSuccessful) {
           errorMessage = successSubmit
         } else {
-          val errorJson = response.errorBody()?.string()
-          val message = try {
-            JSONObject(errorJson ?: "").getString("message")
-          } catch (_: Exception) {
-            val errorJson = response.errorBody()?.string()
-            val message = parseErrorMessage(response.code(), errorJson)
-            errorMessage = message
-          }
+          errorMessage = response.errorMessage()
         }
       } catch (e: Exception) {
         errorMessage = parseExceptionMessage(e)
