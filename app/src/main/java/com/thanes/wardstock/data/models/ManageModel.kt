@@ -6,5 +6,6 @@ import androidx.annotation.StringRes
 data class NavigationItem(
   @DrawableRes val iconRes: Int,
   @StringRes val titleRes: Int,
-  val route: String
+  val route: String,
+  @StringRes val descRes: Int? = null
 )

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -64,6 +65,7 @@ fun <T> WsDropdownField(
       value = selected?.let(optionLabel).orEmpty(),
       onValueChange = {},
       modifier = Modifier
+        .fillMaxWidth()
         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
         .defaultMinSize(minHeight = WsTheme.spacing.touchMin),
       enabled = enabled,

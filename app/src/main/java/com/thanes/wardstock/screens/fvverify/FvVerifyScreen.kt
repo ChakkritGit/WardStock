@@ -91,7 +91,7 @@ fun FvVerifyScreen(navController: NavHostController, fingerVienViewModel: Finger
         .padding(innerPadding)
         .fillMaxSize()
     ) {
-      val wide = maxWidth >= 840.dp
+      val wide = maxWidth >= 840.dp && maxWidth > maxHeight
       val scanner: @Composable (Modifier) -> Unit = { modifier ->
         FingerScannerCard(
           bitmap = fingerVienViewModel.imageBitmap.value,

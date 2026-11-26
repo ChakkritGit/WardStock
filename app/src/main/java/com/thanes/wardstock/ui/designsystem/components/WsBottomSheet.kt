@@ -12,6 +12,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +45,8 @@ fun WsBottomSheet(
   sheetState: SheetState = rememberWsBottomSheetState(),
   content: @Composable ColumnScope.() -> Unit,
 ) {
+  // The sheet window resets LocalContext; keep the app-localized one (see LocalizedDialog).
+  val localizedContext = LocalContext.current
   ModalBottomSheet(
     onDismissRequest = onDismissRequest,
     modifier = modifier,
@@ -44,6 +56,8 @@ fun WsBottomSheet(
     tonalElevation = WsTheme.elevation.none,
     dragHandle = { BottomSheetDefaults.DragHandle() },
   ) {
+    HideSystemBarsInSheetWindow()
+    CompositionLocalProvider(LocalContext provides localizedContext) {
     Column(
       modifier = Modifier.padding(
         start = WsTheme.spacing.lg,
@@ -62,6 +76,7 @@ fun WsBottomSheet(
         )
       }
       content()
+    }
     }
   }
 }
@@ -86,5 +101,30 @@ private fun WsBottomSheetPreview() {
     // Sheets render in their own window, so only the content layout is previewed here.
     Text("เลือกช่องเก็บยา", style = MaterialTheme.typography.titleLarge)
     WsButton("ตกลง", onClick = {}, fullWidth = true, size = WsButtonSize.Large)
+  }
+}
+
+/**
+ * The sheet is its own window and takes focus from the activity, which brings the system bars back
+ * on a kiosk. Hide them again on the sheet window (re-applied once after the first frame, because
+ * the window insets controller is only reliable once the window is attached).
+ */
+@Composable
+private fun HideSystemBarsInSheetWindow() {
+  val view = LocalView.current
+  LaunchedEffect(view) {
+    repeat(2) {
+      val window = (view.parent as? DialogWindowProvider)?.window
+      val controller = if (window != null) {
+        WindowCompat.getInsetsController(window, view)
+      } else {
+        ViewCompat.getWindowInsetsController(view)
+      }
+      controller?.apply {
+        hide(WindowInsetsCompat.Type.systemBars())
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      }
+      delay(60)
+    }
   }
 }

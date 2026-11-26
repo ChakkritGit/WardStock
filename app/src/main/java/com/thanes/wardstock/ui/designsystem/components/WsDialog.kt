@@ -1,5 +1,6 @@
 package com.thanes.wardstock.ui.designsystem.components
 
+import com.thanes.wardstock.ui.designsystem.LocalizedDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -34,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.thanes.wardstock.ui.designsystem.WsPreviewSurface
 import com.thanes.wardstock.ui.theme.WsTheme
@@ -80,7 +80,7 @@ fun WsDialog(
   val motion = WsTheme.motion
   val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
 
-  Dialog(
+  LocalizedDialog(
     onDismissRequest = onDismissRequest,
     properties = DialogProperties(
       dismissOnBackPress = dismissOnOutsideClick,

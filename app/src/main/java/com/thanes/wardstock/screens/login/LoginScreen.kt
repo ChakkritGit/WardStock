@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,7 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import com.thanes.wardstock.data.language.LocalAppLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -207,7 +208,7 @@ fun LoginScreen(
         .padding(innerPadding)
         .fillMaxSize()
     ) {
-      val wide = maxWidth >= 840.dp
+      val wide = maxWidth >= 840.dp && maxWidth > maxHeight
 
       val form: @Composable (Modifier) -> Unit = { modifier ->
         LoginFormCard(
@@ -269,21 +270,46 @@ fun LoginScreen(
           }
         }
       } else {
+        // Portrait: the hero takes ~38% of the height, the form is centred in the rest.
         Column(
           modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(WsTheme.spacing.md),
+            .padding(
+              horizontal = WsTheme.spacing.screenHorizontal,
+              vertical = WsTheme.spacing.screenVertical
+            ),
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.lg)
         ) {
-          LoginHero(entered = entered, compact = true, modifier = Modifier.fillMaxWidth())
-          AnimatedVisibility(
-            visible = entered,
-            enter = fadeIn(WsTheme.motion.long()) +
-                slideInVertically(WsTheme.motion.long()) { it / 8 }
+          LoginHero(
+            entered = entered,
+            compact = true,
+            modifier = Modifier
+              .fillMaxWidth()
+              .weight(0.38f)
+          )
+          BoxWithConstraints(
+            modifier = Modifier
+              .fillMaxWidth()
+              .weight(0.62f)
           ) {
-            form(Modifier.widthIn(max = 520.dp))
+            val areaHeight = maxHeight
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = areaHeight),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center
+            ) {
+              AnimatedVisibility(
+                visible = entered,
+                enter = fadeIn(WsTheme.motion.long()) +
+                    slideInVertically(WsTheme.motion.long()) { it / 8 }
+              ) {
+                form(Modifier.widthIn(max = 640.dp))
+              }
+            }
           }
         }
       }
@@ -332,7 +358,7 @@ fun LoginScreen(
 private fun LoginHero(entered: Boolean, compact: Boolean, modifier: Modifier = Modifier) {
   val colors = WsTheme.colors
   val motion = WsTheme.motion
-  val locale = LocalConfiguration.current.locales[0]
+  val locale = LocalAppLocale.current
   val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
   val dateFormat = remember(locale) { SimpleDateFormat("EEEE d MMMM yyyy", locale) }
   // Wake up once per minute, aligned to the minute boundary.
@@ -378,18 +404,25 @@ private fun LoginHero(entered: Boolean, compact: Boolean, modifier: Modifier = M
         Image(
           painter = painterResource(R.drawable.login_banner),
           contentDescription = stringResource(R.string.ui3_login_logo),
-          modifier = Modifier.size(if (compact) 160.dp else 280.dp),
+          // Portrait: the illustration takes whatever height the text leaves in the hero.
+          modifier = if (compact) {
+            Modifier
+              .weight(1f, fill = false)
+              .heightIn(max = 360.dp)
+          } else {
+            Modifier.size(280.dp)
+          },
           contentScale = ContentScale.Fit
         )
         Text(
           text = stringResource(R.string.app_title_login),
-          style = MaterialTheme.typography.headlineMedium,
+          style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
           color = colors.onBrand,
           textAlign = TextAlign.Center
         )
         Text(
           text = stringResource(R.string.app_description_login),
-          style = MaterialTheme.typography.titleMedium,
+          style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
           color = colors.onBrand.copy(alpha = 0.85f),
           textAlign = TextAlign.Center
         )
@@ -399,12 +432,12 @@ private fun LoginHero(entered: Boolean, compact: Boolean, modifier: Modifier = M
         ) {
           Text(
             text = timeText,
-            style = WsTheme.typography.numeralMedium,
+            style = if (compact) WsTheme.typography.numeralLarge else WsTheme.typography.numeralMedium,
             color = colors.onBrand
           )
           Text(
             text = dateText,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
             color = colors.onBrand.copy(alpha = 0.85f)
           )
         }
@@ -434,9 +467,9 @@ private fun LoginFormCard(
   WsCard(
     modifier = modifier.fillMaxWidth(),
     raised = true,
-    contentPadding = PaddingValues(WsTheme.spacing.lg)
+    contentPadding = PaddingValues(WsTheme.spacing.xl)
   ) {
-    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.lg)) {
       Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)) {
         Text(
           text = stringResource(R.string.sign_in),

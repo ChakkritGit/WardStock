@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,9 +35,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import com.thanes.wardstock.data.language.LocalAppLocale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -93,7 +97,9 @@ fun HomeAppBar(
   val userData = authState.userData
   val app = context.applicationContext as App
   val now by rememberMinuteClock()
-  val locale = LocalConfiguration.current.locales[0]
+  val locale = LocalAppLocale.current
+  // The date block may use at most this much of the bar so the display name keeps priority.
+  val dateMaxWidth = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.width * 0.36f).toDp() }
   val dateText = remember(now.toLocalDate(), locale) {
     now.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
   }
@@ -174,23 +180,28 @@ fun HomeAppBar(
       )
     }
 
-    if (app.isSimulatedMachine) {
-      WsStatusBadge(
-        text = stringResource(R.string.ui1_simulator),
-        tone = WsTone.Warning,
-        dot = true
-      )
-    }
-
-    Column(horizontalAlignment = Alignment.End) {
+    // Date block sits right of the name; it wraps/shrinks first so the display name keeps priority.
+    Column(
+      modifier = Modifier.widthIn(max = dateMaxWidth),
+      horizontalAlignment = Alignment.End
+    ) {
       LiveClock(time = now, color = colors.onBrand)
       Text(
         text = dateText,
         style = MaterialTheme.typography.bodyMedium,
         color = colors.onBrand.copy(alpha = 0.85f),
-        maxLines = 1,
+        textAlign = TextAlign.End,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis
       )
+      if (app.isSimulatedMachine) {
+        WsStatusBadge(
+          text = stringResource(R.string.ui1_simulator),
+          tone = WsTone.Warning,
+          dot = true,
+          modifier = Modifier.padding(top = WsTheme.spacing.xxs)
+        )
+      }
     }
 
     WsIconButton(

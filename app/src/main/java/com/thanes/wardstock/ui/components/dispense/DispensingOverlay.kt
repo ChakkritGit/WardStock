@@ -1,5 +1,6 @@
 package com.thanes.wardstock.ui.components.dispense
 
+import com.thanes.wardstock.ui.designsystem.LocalizedDialog
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.thanes.wardstock.R
 import com.thanes.wardstock.services.machine.Dispense
@@ -139,7 +139,7 @@ fun DispensingOverlay(
   }
   val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
 
-  Dialog(
+  LocalizedDialog(
     onDismissRequest = {},
     properties = DialogProperties(
       dismissOnBackPress = false,

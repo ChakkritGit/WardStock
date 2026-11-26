@@ -124,7 +124,7 @@ fun MachineFormScreen(
     ) {
       Column(
         modifier = Modifier
-          .widthIn(max = 720.dp)
+          .widthIn(max = WsTheme.spacing.contentMaxWidth)
           .fillMaxWidth()
           .padding(
             horizontal = WsTheme.spacing.screenHorizontal,
@@ -260,7 +260,7 @@ fun MachineFormScreen(
               )
             }
           },
-          modifier = Modifier.widthIn(max = 720.dp),
+          modifier = Modifier.widthIn(max = WsTheme.spacing.contentMaxWidth - WsTheme.spacing.screenHorizontal * 2),
           size = WsButtonSize.Large,
           fullWidth = true,
           loading = isLoading

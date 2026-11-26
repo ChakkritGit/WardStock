@@ -173,7 +173,7 @@ fun UserFormScreen(
       .fillMaxSize()
   ) {
     BoxWithConstraints(modifier = Modifier.weight(1f)) {
-      val wide = maxWidth >= 840.dp
+      val wide = maxWidth >= 840.dp && maxWidth > maxHeight
 
       val photoSection: @Composable (Modifier) -> Unit = { modifier ->
         UserPhotoCard(
@@ -298,7 +298,7 @@ fun UserFormScreen(
         } else {
           Column(
             modifier = Modifier
-              .widthIn(max = 640.dp)
+              .widthIn(max = WsTheme.spacing.contentMaxWidth)
               .fillMaxWidth()
               .padding(
                 horizontal = WsTheme.spacing.screenHorizontal,
@@ -342,7 +342,7 @@ fun UserFormScreen(
               )
             }
           },
-          modifier = Modifier.widthIn(max = 640.dp),
+          modifier = Modifier.widthIn(max = WsTheme.spacing.contentMaxWidth - WsTheme.spacing.screenHorizontal * 2),
           size = WsButtonSize.Large,
           fullWidth = true,
           loading = isLoading

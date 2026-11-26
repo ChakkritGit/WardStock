@@ -47,7 +47,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** Readable form column width on wide kiosk screens. */
-private val FormMaxWidth = 760.dp
+private val FormMaxWidth = 960.dp
 
 /**
  * Scrollable form body with a sticky bottom bar that holds the single primary save action.
@@ -108,7 +108,7 @@ fun ManageFormLayout(
           leadingIcon = Icons.Default.Check,
           loading = saving,
           modifier = Modifier
-            .widthIn(max = FormMaxWidth)
+            .widthIn(max = FormMaxWidth - WsTheme.spacing.screenHorizontal * 2)
             .fillMaxWidth()
         )
       }

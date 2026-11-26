@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ui5_manage_user_desc">บัญชีผู้ใช้ สิทธิ์ และลายนิ้วมือ</string>
+  <string name="ui5_manage_drug_desc">รายการยาและรายละเอียด</string>
+  <string name="ui5_manage_stock_desc">คลังยาและกลุ่มยา</string>
+  <string name="ui5_manage_machine_desc">เครื่องจ่ายยาและสถานะ</string>
+</resources>

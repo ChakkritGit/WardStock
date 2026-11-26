@@ -363,6 +363,10 @@ fun HomeSelectDispense(
   }
 
   if (showBottomSheet) {
+    // Resolve strings here: the sheet is its own window whose LocalContext is not the localized one.
+    val remainingStockLabel = stringResource(R.string.remaining_stock)
+    val dispenseLabel = stringResource(R.string.ui1_dispense_action)
+    val connectingLabel = stringResource(R.string.connecting_system_dispense)
     val selected = orderItem
     val selectedTotal = remember(selected) { selected?.inventoryList?.sumOf { it.inventoryQty } ?: 0 }
     WsBottomSheet(
@@ -371,7 +375,7 @@ fun HomeSelectDispense(
       title = selected?.drugname ?: stringResource(R.string.unknown)
     ) {
       Text(
-        text = "${stringResource(R.string.remaining_stock)}: $selectedTotal",
+        text = "$remainingStockLabel: $selectedTotal",
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
@@ -389,8 +393,8 @@ fun HomeSelectDispense(
         )
       }
       WsButton(
-        text = if (isDispenseServiceReady) stringResource(R.string.ui1_dispense_action)
-        else stringResource(R.string.connecting_system_dispense),
+        text = if (isDispenseServiceReady) dispenseLabel
+        else connectingLabel,
         onClick = {
           dispenseOrder()
 

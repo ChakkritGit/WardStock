@@ -188,7 +188,7 @@ fun EditFingerprint(
           WsButton(
             text = stringResource(R.string.done_button),
             onClick = { handleUpdate() },
-            modifier = Modifier.widthIn(max = 640.dp),
+            modifier = Modifier.widthIn(max = WsTheme.spacing.contentMaxWidth - WsTheme.spacing.screenHorizontal * 2),
             size = WsButtonSize.Large,
             leadingIcon = Icons.Default.Check,
             enabled = description.isNotEmpty(),
@@ -209,7 +209,7 @@ fun EditFingerprint(
     ) {
       Column(
         modifier = Modifier
-          .widthIn(max = 640.dp)
+          .widthIn(max = WsTheme.spacing.contentMaxWidth)
           .fillMaxWidth()
           .padding(
             horizontal = WsTheme.spacing.screenHorizontal,

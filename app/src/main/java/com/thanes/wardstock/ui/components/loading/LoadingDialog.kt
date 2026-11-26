@@ -1,5 +1,6 @@
 package com.thanes.wardstock.ui.components.loading
 
+import com.thanes.wardstock.ui.designsystem.LocalizedDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -13,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.thanes.wardstock.R
 import com.thanes.wardstock.ui.theme.WsTheme
@@ -22,7 +22,7 @@ import com.thanes.wardstock.ui.theme.WsTheme
 @Composable
 fun LoadingDialog(isRemoving: Boolean) {
   if (isRemoving) {
-    Dialog(
+    LocalizedDialog(
       onDismissRequest = {},
       properties = DialogProperties(
         dismissOnBackPress = false,

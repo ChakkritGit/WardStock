@@ -9,7 +9,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
@@ -62,6 +66,9 @@ fun SettingScreen(navController: NavHostController, context: Context) {
         .fillMaxSize()
         .padding(innerPadding)
         .verticalScroll(rememberScrollState())
+        .wrapContentWidth(Alignment.CenterHorizontally)
+        .widthIn(max = WsTheme.spacing.contentMaxWidth)
+        .fillMaxWidth()
         .padding(
           horizontal = WsTheme.spacing.screenHorizontal,
           vertical = WsTheme.spacing.screenVertical

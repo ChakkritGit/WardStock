@@ -174,7 +174,7 @@ fun AddFingerprint(
         .padding(innerPadding)
         .fillMaxSize()
     ) {
-      val wide = maxWidth >= 840.dp
+      val wide = maxWidth >= 840.dp && maxWidth > maxHeight
 
       val scanner: @Composable (Modifier) -> Unit = { modifier ->
         FingerScannerCard(
@@ -234,7 +234,7 @@ fun AddFingerprint(
         } else {
           Column(
             modifier = Modifier
-              .widthIn(max = 640.dp)
+              .widthIn(max = WsTheme.spacing.contentMaxWidth)
               .fillMaxWidth()
               .padding(
                 horizontal = WsTheme.spacing.screenHorizontal,

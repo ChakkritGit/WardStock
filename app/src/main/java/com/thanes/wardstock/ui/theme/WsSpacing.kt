@@ -26,6 +26,9 @@ class WsSpacing(
   /** Vertical gutter of a screen. */
   val screenVertical: Dp = 16.dp,
 
+  /** Widest readable content column (forms, menus, lists) on large portrait kiosk screens. */
+  val contentMaxWidth: Dp = 960.dp,
+
   val iconSm: Dp = 20.dp,
   val iconMd: Dp = 24.dp,
   val iconLg: Dp = 32.dp,

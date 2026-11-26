@@ -1,5 +1,6 @@
 package com.thanes.wardstock.ui.components.dialog
 
+import com.thanes.wardstock.ui.designsystem.LocalizedDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -37,7 +37,7 @@ fun AlertDialogCustom(
       .build()
   }
 
-  Dialog(
+  LocalizedDialog(
     onDismissRequest = {},
     properties = DialogProperties(
       dismissOnBackPress = false,

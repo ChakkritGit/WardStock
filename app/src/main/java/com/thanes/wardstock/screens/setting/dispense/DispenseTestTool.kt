@@ -256,7 +256,7 @@ private fun Console(app: App, service: Dispense, context: Context, log: ConsoleL
   val spacing = WsTheme.spacing
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    if (maxWidth >= 900.dp) {
+    if (maxWidth >= 900.dp && maxWidth > maxHeight) {
       Row(
         modifier = Modifier
           .fillMaxSize()
@@ -277,17 +277,26 @@ private fun Console(app: App, service: Dispense, context: Context, log: ConsoleL
         LogPanel(log, Modifier.weight(1f).fillMaxHeight())
       }
     } else {
+      // Portrait kiosk: controls scroll, the log stays docked at the bottom so replies stay visible.
+      val logHeight = (maxHeight * 0.3f).coerceIn(240.dp, 480.dp)
       Column(
         modifier = Modifier
           .fillMaxSize()
-          .verticalScroll(rememberScrollState())
           .padding(horizontal = spacing.md, vertical = spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.md)
       ) {
-        StatusStrip(service)
-        VmcCard(app, context, log)
-        RackCard(app, log)
-        LogPanel(log, Modifier.height(320.dp))
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+          StatusStrip(service)
+          VmcCard(app, context, log)
+          RackCard(app, log)
+        }
+        LogPanel(log, Modifier.fillMaxWidth().height(logHeight))
       }
     }
   }
