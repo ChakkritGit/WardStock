@@ -78,7 +78,7 @@ import com.thanes.wardstock.data.viewModel.AuthState
 import com.thanes.wardstock.data.viewModel.GroupViewModel
 import com.thanes.wardstock.data.viewModel.RefillViewModel
 import com.thanes.wardstock.ui.components.dialog.AlertDialogCustom
-import com.thanes.wardstock.ui.components.dispense.showAuthDialogUntilVerified
+import com.thanes.wardstock.ui.components.dispense.AuthDialogController
 import com.thanes.wardstock.ui.components.system.HideSystemControll
 import com.thanes.wardstock.ui.components.utils.GradientButton
 import com.thanes.wardstock.ui.theme.Colors
@@ -88,7 +88,6 @@ import com.thanes.wardstock.utils.ImageUrl
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -355,14 +354,12 @@ fun AnimatedGridItem(
           )
 
           if ((currentItem.drugpriority == 2 || currentItem.drugpriority == 3) && userData?.role == UserRole.NURSE) {
-            CoroutineScope(Dispatchers.Main).launch {
-              val verified = showAuthDialogUntilVerified(context)
+            val verified = AuthDialogController.requestVerification()
 
-              if (!verified) {
-                qty.intValue = 1
-                orderItem = null
-                return@launch
-              }
+            if (!verified) {
+              qty.intValue = 1
+              orderItem = null
+              return@launch
             }
           }
 
@@ -426,7 +423,6 @@ fun AnimatedGridItem(
                     val message = try {
                       JSONObject(errorJson ?: "").getString("message")
                     } catch (_: Exception) {
-                      val errorJson = response.errorBody()?.string()
                       parseErrorMessage(response.code(), errorJson)
                     }
                     Log.e("DispenseDebug", "เกิดข้อผิดพลาด: $message")

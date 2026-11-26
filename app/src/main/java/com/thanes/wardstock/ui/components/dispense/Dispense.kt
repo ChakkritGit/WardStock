@@ -2,8 +2,6 @@ package com.thanes.wardstock.ui.components.dispense
 
 import android.content.Context
 import android.util.Log
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -12,9 +10,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -24,39 +25,64 @@ import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-suspend fun showAuthDialogUntilVerified(context: Context): Boolean {
-  val result = CompletableDeferred<Boolean>()
+/**
+ * Coordinates the "override" authentication dialog. The dialog itself is rendered by
+ * [AuthDialogHost], which must be placed once in the activity's composition so that it
+ * overlays every screen.
+ */
+object AuthDialogController {
+  private val mutex = Mutex()
+  private val _pending = MutableStateFlow<CompletableDeferred<Boolean>?>(null)
 
-  val activity = context as? ComponentActivity ?: return false
+  /** The request currently waiting for the user, or null when no dialog should be shown. */
+  val pending: StateFlow<CompletableDeferred<Boolean>?> = _pending.asStateFlow()
 
-  activity.runOnUiThread {
-    activity.setContent {
-      var showDialog by remember { mutableStateOf(true) }
-
-      if (showDialog) {
-        AuthConfirmDialog(
-          onConfirm = { username, password ->
-            val verified = verifyUser(username, password)
-            if (verified) {
-              showDialog = false
-              result.complete(true)
-            }
-            verified
-          },
-          onDismiss = {
-            showDialog = false
-            result.complete(false)
-          }
-        )
-      }
+  /**
+   * Shows the dialog and suspends until a higher-role user is verified (true) or the dialog
+   * is dismissed (false). Concurrent requests are served one at a time.
+   */
+  suspend fun requestVerification(): Boolean = mutex.withLock {
+    val request = CompletableDeferred<Boolean>()
+    _pending.value = request
+    try {
+      request.await()
+    } finally {
+      _pending.value = null
     }
   }
+}
 
-  return result.await()
+@Composable
+fun AuthDialogHost() {
+  val request by AuthDialogController.pending.collectAsState()
+
+  request?.let { current ->
+    key(current) {
+      AuthConfirmDialog(
+        onConfirm = { username, password ->
+          val verified = verifyUser(username, password)
+          if (verified) {
+            current.complete(true)
+          }
+          verified
+        },
+        onDismiss = { current.complete(false) }
+      )
+    }
+  }
+}
+
+/** Kept for source compatibility; delegates to [AuthDialogController]. */
+@Suppress("UNUSED_PARAMETER")
+suspend fun showAuthDialogUntilVerified(context: Context): Boolean {
+  return AuthDialogController.requestVerification()
 }
 
 @Composable
@@ -67,6 +93,8 @@ fun AuthConfirmDialog(
   var username by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
   var errorMessage by remember { mutableStateOf<String?>(null) }
+  var isVerifying by remember { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -91,14 +119,23 @@ fun AuthConfirmDialog(
       }
     },
     confirmButton = {
-      TextButton(onClick = {
-        CoroutineScope(Dispatchers.Main).launch {
-          val verified = onConfirm(username, password)
-          if (!verified) {
-            errorMessage = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
+      TextButton(
+        enabled = !isVerifying,
+        onClick = {
+          if (isVerifying) return@TextButton
+          isVerifying = true
+          scope.launch {
+            try {
+              val verified = onConfirm(username, password)
+              if (!verified) {
+                errorMessage = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
+              }
+            } finally {
+              isVerifying = false
+            }
           }
         }
-      }) {
+      ) {
         Text("อนุญาต")
       }
     },

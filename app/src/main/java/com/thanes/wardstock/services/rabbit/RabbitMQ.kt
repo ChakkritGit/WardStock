@@ -16,6 +16,8 @@ class RabbitMQService private constructor() {
 
   private var connection: Connection? = null
   private var channel: Channel? = null
+
+  @Volatile
   private var isListening = false
 
   private val tag = "RabbitMq"
@@ -31,16 +33,26 @@ class RabbitMQService private constructor() {
     }
   }
 
-  fun connect() {
-    if (connection?.isOpen == true && channel?.isOpen == true) {
+  fun isConnected(): Boolean {
+    return connection?.isOpen == true && channel?.isOpen == true
+  }
+
+  fun isListening(): Boolean = isListening
+
+  /**
+   * Blocking: opens the connection and channel if they are not open yet.
+   * Returns true when a usable channel exists afterwards.
+   */
+  fun connect(): Boolean {
+    if (isConnected()) {
       Log.d(tag, "Already connected.")
-      return
+      return true
     }
 
     synchronized(this) {
-      if (connection?.isOpen == true && channel?.isOpen == true) {
+      if (isConnected()) {
         Log.d(tag, "Already connected (inside sync).")
-        return
+        return true
       }
 
       val factory = ConnectionFactory().apply {
@@ -58,9 +70,19 @@ class RabbitMQService private constructor() {
       while (attempt < maxRetries) {
         try {
           attempt++
-          connection = factory.newConnection()
-          channel = connection!!.createChannel()
-          channel!!.basicQos(1)
+          val newConnection = factory.newConnection()
+          try {
+            val newChannel = newConnection.createChannel()
+            newChannel.basicQos(1)
+            connection = newConnection
+            channel = newChannel
+          } catch (e: Exception) {
+            try {
+              newConnection.close()
+            } catch (_: Exception) {
+            }
+            throw e
+          }
 
           Log.d(tag, "New connection established on attempt $attempt.")
           break
@@ -73,6 +95,8 @@ class RabbitMQService private constructor() {
           }
         }
       }
+
+      return isConnected()
     }
   }
 

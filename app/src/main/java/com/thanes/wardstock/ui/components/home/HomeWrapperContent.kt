@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rabbitmq.client.Channel
 import com.thanes.wardstock.App
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.RabbitOrderMessage
@@ -46,20 +48,87 @@ import com.thanes.wardstock.data.models.UserRole
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.AuthState
 import com.thanes.wardstock.data.viewModel.OrderViewModel
+import com.thanes.wardstock.data.viewModel.TokenHolder
 import com.thanes.wardstock.services.rabbit.RabbitMQPendingAck
 import com.thanes.wardstock.services.rabbit.RabbitMQService
 import com.thanes.wardstock.ui.components.BarcodeInputField
-import com.thanes.wardstock.ui.components.dispense.showAuthDialogUntilVerified
+import com.thanes.wardstock.ui.components.dispense.AuthDialogController
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
 import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
 import com.thanes.wardstock.utils.objectStringToGson
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val ORDER_QUEUE = "vdOrder"
+private const val RABBIT_RETRY_DELAY_MS = 5_000L
+
+/**
+ * Handles one order delivered by RabbitMQ. Runs in the app-lifetime scope (not tied to this
+ * screen) and reports errors with a Toast on the application context.
+ */
+private suspend fun processRabbitOrder(
+  app: App,
+  viewModel: OrderViewModel,
+  order: RabbitOrderMessage,
+  channel: Channel?,
+  deliveryTag: Long
+) {
+  // Read the user at message time so a re-login as another user is honored.
+  val userData = TokenHolder.userData
+
+  if ((order.priority == 2 || order.priority == 3) && userData?.role == UserRole.NURSE) {
+    val verified = AuthDialogController.requestVerification()
+
+    if (!verified) {
+      withContext(Dispatchers.IO) {
+        try {
+          channel?.basicReject(deliveryTag, true)
+          Log.d("RabbitMQ", "Rejected and re-queued message: ${order.id}")
+        } catch (e: Exception) {
+          Log.e("RabbitMQ", "Failed to reject message: ${e.message}")
+        }
+      }
+      RabbitMQPendingAck.reset()
+      return
+    }
+  }
+
+  try {
+    ApiRepository.updateOrderToPending(order.id, order.presId)
+    viewModel.fetchOrderInitial()
+
+    app.dispenseService?.let { dispenseService ->
+      val continueReturn = withContext(Dispatchers.IO) {
+        try {
+          dispenseService.sendToMachine(
+            dispenseQty = order.qty,
+            position = order.position
+          )
+        } catch (e: Exception) {
+          Log.e("Dispense", "Error during dispensing: ${e.message}")
+          false
+        }
+      }
+
+      if (continueReturn) {
+        ApiRepository.updateOrderToReceive(order.id, order.presId)
+      } else {
+        ApiRepository.updateOrderToError(order.id, order.presId)
+      }
+      viewModel.fetchOrderInitial()
+    } ?: run {
+      Log.e("Dispense", "Dispense service is not available")
+    }
+  } catch (e: Exception) {
+    Toast.makeText(app, parseExceptionMessage(e), Toast.LENGTH_SHORT).show()
+  }
+}
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -69,7 +138,7 @@ fun HomeWrapperContent(
   authState: AuthState
 ) {
   val app = context.applicationContext as App
-  val applicationScope = CoroutineScope(Dispatchers.IO)
+  val scope = rememberCoroutineScope()
   val viewModel = orderSharedViewModel
   var pullState by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf("") }
@@ -95,74 +164,52 @@ fun HomeWrapperContent(
 //    }
 //  }
 
+  // Register the queue consumer, retrying until it is registered. The loop stops when this
+  // composable leaves; an already registered consumer stays registered (it is app-wide).
   LaunchedEffect(Unit) {
-    applicationScope.launch {
-      val rabbitMQ = RabbitMQService.getInstance()
-      if (app.isInitialized) {
-        rabbitMQ.listenToQueue("vdOrder") { consumerTag, envelope, properties, body, channel ->
-          val message = String(body, charset("UTF-8"))
-          val parsedMessage: RabbitOrderMessage? = objectStringToGson<RabbitOrderMessage>(message)
-          val userData = authState.userData
+    val rabbitMQ = RabbitMQService.getInstance()
 
-          Log.d("RabbitMQ", "Received message: $message")
+    withContext(Dispatchers.IO) {
+      while (isActive && !rabbitMQ.isListening()) {
+        if (!rabbitMQ.isConnected()) {
+          rabbitMQ.connect()
+        }
 
-          RabbitMQPendingAck.channel = channel
-          RabbitMQPendingAck.envelope = envelope
+        if (rabbitMQ.isConnected()) {
+          rabbitMQ.listenToQueue(ORDER_QUEUE) { _, envelope, _, body, channel ->
+            val message = String(body, charset("UTF-8"))
+            Log.d("RabbitMQ", "Received message: $message")
 
-          parsedMessage?.let {
-            if ((it.priority == 2 || it.priority == 3) && userData?.role == UserRole.NURSE) {
-              CoroutineScope(Dispatchers.Main).launch {
-                val verified = showAuthDialogUntilVerified(context)
-
-                if (!verified) {
-                  withContext(Dispatchers.IO) {
-                    try {
-                      channel?.basicReject(envelope.deliveryTag, true)
-                      Log.d("RabbitMQ", "Rejected and re-queued message: ${it.id}")
-                    } catch (e: Exception) {
-                      Log.e("RabbitMQ", "Failed to reject message: ${e.message}")
-                    }
-                  }
-                  return@launch
-                }
-              }
+            val parsedMessage: RabbitOrderMessage? = try {
+              objectStringToGson<RabbitOrderMessage>(message)
+            } catch (e: Exception) {
+              Log.e("RabbitMQ", "Failed to parse message: ${e.message}")
+              null
             }
 
-            CoroutineScope(Dispatchers.Main).launch {
+            if (parsedMessage == null) {
+              // An unparsable message would block the queue forever (qos 1): drop it.
+              Log.e("RabbitMQ", "Dropping unparsable message: $message")
               try {
-                ApiRepository.updateOrderToPending(it.id, it.presId)
-                viewModel.fetchOrderInitial()
-
-                app.dispenseService?.let { dispenseService ->
-                  val continueReturn = withContext(Dispatchers.IO) {
-                    try {
-                      dispenseService.sendToMachine(
-                        dispenseQty = it.qty,
-                        position = it.position
-                      )
-                    } catch (e: Exception) {
-                      Log.e("Dispense", "Error during dispensing: ${e.message}")
-                      false
-                    }
-                  }
-
-                  if (continueReturn) {
-                    ApiRepository.updateOrderToReceive(it.id, it.presId)
-                  } else {
-                    ApiRepository.updateOrderToError(it.id, it.presId)
-                  }
-                  viewModel.fetchOrderInitial()
-                } ?: run {
-                  Log.e("Dispense", "Dispense service is not available")
-                }
+                channel?.basicReject(envelope.deliveryTag, false)
               } catch (e: Exception) {
-                errorMessage = parseExceptionMessage(e)
+                Log.e("RabbitMQ", "Failed to reject unparsable message: ${e.message}")
+              }
+            } else {
+              RabbitMQPendingAck.channel = channel
+              RabbitMQPendingAck.envelope = envelope
+
+              app.appScope.launch {
+                processRabbitOrder(app, viewModel, parsedMessage, channel, envelope.deliveryTag)
               }
             }
           }
         }
-      } else {
-        Log.d("RabbitMQ", "RabbitMQ is not initialized yet.")
+
+        if (!rabbitMQ.isListening()) {
+          Log.d("RabbitMQ", "Consumer not registered yet, retrying in ${RABBIT_RETRY_DELAY_MS}ms")
+          delay(RABBIT_RETRY_DELAY_MS)
+        }
       }
     }
   }
@@ -195,12 +242,14 @@ fun HomeWrapperContent(
       val envelope = RabbitMQPendingAck.envelope
 
       if (channel != null && envelope != null) {
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
           try {
             val response = ApiRepository.updateOrderToComplete(scanned, viewModel.orderState!!.id)
             if (response.isSuccessful) {
               viewModel.fetchOrderInitial()
-              channel.basicAck(envelope.deliveryTag, false)
+              withContext(Dispatchers.IO) {
+                channel.basicAck(envelope.deliveryTag, false)
+              }
               RabbitMQPendingAck.reset()
               Log.d("RabbitMQ", "Acked from BarcodeInputField")
             } else {

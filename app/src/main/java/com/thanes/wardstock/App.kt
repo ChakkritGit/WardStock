@@ -13,12 +13,16 @@ import com.thanes.wardstock.services.rabbit.RabbitMQService
 import com.thanes.wardstock.services.usb.SerialPortManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 class App : Application() {
 
   private val applicationScope = CoroutineScope(Dispatchers.IO)
+
+  /** App-lifetime scope for work that must outlive any screen (e.g. RabbitMQ order handling). */
+  val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
   private var _dispenseService: Dispense? = null
   val dispenseService: Dispense? get() = _dispenseService

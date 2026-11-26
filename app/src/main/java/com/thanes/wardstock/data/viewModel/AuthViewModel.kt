@@ -1,7 +1,6 @@
 package com.thanes.wardstock.data.viewModel
 
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thanes.wardstock.data.models.UserData
@@ -20,8 +19,16 @@ data class AuthState(
   val error: String? = null
 )
 
+/**
+ * Process-wide copy of the current session, readable from any thread (HTTP interceptor,
+ * RabbitMQ consumer). [AuthViewModel] is the only writer.
+ */
 object TokenHolder {
+  @Volatile
   var token: String? = null
+
+  @Volatile
+  var userData: UserData? = null
 }
 
 class AuthViewModel : ViewModel() {
@@ -34,12 +41,14 @@ class AuthViewModel : ViewModel() {
         _authState.value = _authState.value.copy(isLoading = true, error = null)
 
         val token = DataManager.getToken(context).first()
-        TokenHolder.token = token
         val userData = if (token.isNotEmpty()) {
           DataManager.getUserData(context).first()
         } else {
           null
         }
+
+        TokenHolder.token = token
+        TokenHolder.userData = userData
 
         _authState.value = _authState.value.copy(
           isLoading = false,
@@ -57,6 +66,10 @@ class AuthViewModel : ViewModel() {
   }
 
   fun login(context: Context, token: String, userData: UserData) {
+    // Set synchronously so API calls issued right after login already carry the new token.
+    TokenHolder.token = token
+    TokenHolder.userData = userData
+
     viewModelScope.launch {
       try {
         DataManager.saveToken(context, token)
@@ -77,6 +90,10 @@ class AuthViewModel : ViewModel() {
   }
 
   fun logout(context: Context) {
+    // Clear synchronously so no request after logout can reuse the old session.
+    TokenHolder.token = null
+    TokenHolder.userData = null
+
     viewModelScope.launch {
       try {
         DataManager.clearAll(context)
@@ -96,6 +113,8 @@ class AuthViewModel : ViewModel() {
   }
 
   fun updateUserData(context: Context, userData: UserData) {
+    TokenHolder.userData = userData
+
     viewModelScope.launch {
       try {
         DataManager.saveUserData(context, userData)

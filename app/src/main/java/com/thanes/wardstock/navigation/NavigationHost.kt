@@ -1,8 +1,6 @@
 package com.thanes.wardstock.navigation
 
 import android.content.Context
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -66,7 +64,6 @@ import com.thanes.wardstock.ui.components.internet.NoInternetComposable
 import com.thanes.wardstock.ui.components.refill.RefillDrug
 
 @OptIn(ExperimentalAnimationApi::class)
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @Composable
 fun AppNavigation(
   navController: NavHostController,

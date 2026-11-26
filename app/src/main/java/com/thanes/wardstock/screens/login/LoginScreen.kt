@@ -2,9 +2,7 @@ package com.thanes.wardstock.screens.login
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
 import android.widget.Toast
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +68,6 @@ import com.thanes.wardstock.R
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.AuthViewModel
 import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
-import com.thanes.wardstock.data.viewModel.TokenHolder
 import com.thanes.wardstock.navigation.Routes
 import com.thanes.wardstock.screens.fvverify.MainDisplay
 import com.thanes.wardstock.ui.components.keyboard.Keyboard
@@ -84,7 +81,6 @@ import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @Composable
 fun LoginScreen(
   navController: NavHostController,
@@ -134,7 +130,6 @@ fun LoginScreen(
           if (userData != null) {
             val token = userData.token
             authViewModel.login(context, token, userData)
-            TokenHolder.token = token
             navController.navigate(Routes.Home.route) {
               popUpTo(Routes.Login.route) { inclusive = true }
             }
@@ -169,7 +164,6 @@ fun LoginScreen(
           if (userData != null) {
             val token = userData.token
             authViewModel.login(context, token, userData)
-            TokenHolder.token = token
             navController.navigate(Routes.Home.route) {
               popUpTo(Routes.Login.route) { inclusive = true }
             }

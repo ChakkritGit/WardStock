@@ -10,7 +10,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.thanes.wardstock.data.language.LocalizedAppWrapper
 import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
 import com.thanes.wardstock.navigation.AppNavigation
+import com.thanes.wardstock.ui.components.dispense.AuthDialogHost
 import com.thanes.wardstock.ui.components.system.HideSystemControll
 import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.ui.theme.RoundRadius
@@ -31,7 +31,6 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
   private val fingerVienViewModel: FingerVeinViewModel by viewModels()
 
-  @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
@@ -67,6 +66,8 @@ class MainActivity : ComponentActivity() {
               )
             }
           }
+
+          AuthDialogHost()
         }
       }
     }
@@ -108,9 +109,10 @@ class MainActivity : ComponentActivity() {
     return context.createConfigurationContext(config)
   }
 
-  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
   private fun permissionRequest() {
-    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
       requestPermissions(
         arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001
       )
