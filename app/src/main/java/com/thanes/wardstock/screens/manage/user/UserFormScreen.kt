@@ -3,12 +3,10 @@ package com.thanes.wardstock.screens.manage.user
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +37,8 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -101,7 +100,6 @@ data class UserFormState(
   val biometrics: List<UserFingerprint>? = emptyList()
 )
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserFormScreen(
@@ -427,7 +425,7 @@ fun UserFormScreen(
           trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
           modifier = Modifier
             .fillMaxWidth()
-            .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+            .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
           leadingIcon = {
             Icon(
               painter = painterResource(R.drawable.shield_toggle_24px),

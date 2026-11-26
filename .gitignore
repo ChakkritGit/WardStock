@@ -14,5 +14,7 @@
 .cxx
 local.properties
 env.kt
-gradle.properties
 .apk
+keystore.properties
+*.jks
+*.keystore

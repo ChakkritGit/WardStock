@@ -29,7 +29,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -227,7 +228,7 @@ fun GroupFormScreen(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPosition) },
             modifier = Modifier
               .fillMaxWidth()
-              .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+              .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
             leadingIcon = {
               Icon(
                 painter = painterResource(R.drawable.medication_24px),
@@ -313,7 +314,7 @@ fun GroupFormScreen(
             },
             modifier = Modifier
               .fillMaxWidth()
-              .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+              .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
             shape = RoundedCornerShape(RoundRadius.Large),
             colors = TextFieldDefaults.colors(
               focusedTextColor = Colors.BlueSecondary,

@@ -25,7 +25,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -198,7 +199,7 @@ fun InventoryFormScreen(
           trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPosition) },
           modifier = Modifier
             .fillMaxWidth()
-            .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+            .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
           leadingIcon = {
             Icon(
               painter = painterResource(R.drawable.box_24px),
@@ -355,7 +356,7 @@ fun InventoryFormScreen(
           trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedMachine) },
           modifier = Modifier
             .fillMaxWidth()
-            .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+            .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
           leadingIcon = {
             Icon(
               painter = painterResource(R.drawable.precision_manufacturing_24px),
@@ -422,7 +423,7 @@ fun InventoryFormScreen(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedActive) },
             modifier = Modifier
               .fillMaxWidth()
-              .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+              .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
             leadingIcon = {
               Icon(
                 painter = painterResource(R.drawable.mode_standby_24px),

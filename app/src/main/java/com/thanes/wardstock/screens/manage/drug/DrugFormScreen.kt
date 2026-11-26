@@ -34,7 +34,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -461,7 +462,7 @@ fun DrugFormScreen(
           trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
           modifier = Modifier
             .fillMaxWidth()
-            .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+            .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
           leadingIcon = {
             Icon(
               painter = painterResource(R.drawable.emergency_24px),
@@ -527,7 +528,7 @@ fun DrugFormScreen(
           trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedActive) },
           modifier = Modifier
             .fillMaxWidth()
-            .menuAnchor(type = MenuAnchorType.PrimaryEditable, enabled = true),
+            .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
           leadingIcon = {
             Icon(
               painter = painterResource(R.drawable.mode_standby_24px),

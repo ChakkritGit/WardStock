@@ -1,21 +1,55 @@
 import java.io.FileInputStream
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
   alias(libs.plugins.android.application)
-  alias(libs.plugins.kotlin.android)
   alias(libs.plugins.kotlin.compose)
 }
 
-val keystorePropertiesFile = rootProject.file("gradle.properties")
+// Signing secrets live in the untracked keystore.properties (see keystore.properties.example).
 val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
 if (keystorePropertiesFile.exists()) {
-  keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+  FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
+val releaseStoreFilePath = keystoreProperties.getProperty("MYAPP_RELEASE_STORE_FILE")
+val releaseStorePassword = keystoreProperties.getProperty("MYAPP_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = keystoreProperties.getProperty("MYAPP_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = keystoreProperties.getProperty("MYAPP_RELEASE_KEY_PASSWORD")
+val releaseStoreFile = releaseStoreFilePath?.let { file(it) }
+
+val canSignRelease = !releaseStoreFilePath.isNullOrBlank() &&
+  !releaseStorePassword.isNullOrBlank() &&
+  !releaseKeyAlias.isNullOrBlank() &&
+  !releaseKeyPassword.isNullOrBlank() &&
+  releaseStoreFile != null &&
+  releaseStoreFile.exists()
+
+if (!canSignRelease) {
+  logger.warn(
+    "Release signing is disabled, so the release APK will be UNSIGNED: " +
+      "keystore.properties is missing/incomplete (needs MYAPP_RELEASE_STORE_FILE, " +
+      "MYAPP_RELEASE_STORE_PASSWORD, MYAPP_RELEASE_KEY_ALIAS, MYAPP_RELEASE_KEY_PASSWORD) " +
+      "or the keystore file does not exist. See keystore.properties.example."
+  )
 }
 
 android {
+  lint {
+    // Pre-existing findings (resource lookups through the language-switch context, form
+    // lambdas) are recorded in lint-baseline.xml. Any new issue still fails lint.
+    baseline = file("lint-baseline.xml")
+  }
+
   namespace = "com.thanes.wardstock"
-  compileSdk = 36
+  // Compose 1.13 (BOM 2026.11.01) requires compileSdk 37.1+.
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 1
+    }
+  }
 
   defaultConfig {
     applicationId = "com.thanes.wardstock"
@@ -31,11 +65,6 @@ android {
         cppFlags("-std=c++11")
       }
     }
-
-    ndk {
-//      abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
-      abiFilters.add("armeabi-v7a")
-    }
   }
 
   externalNativeBuild {
@@ -44,53 +73,66 @@ android {
     }
   }
 
-  signingConfigs {
-    create("release") {
-      keyAlias = keystoreProperties["MYAPP_RELEASE_KEY_ALIAS"] as String
-      keyPassword = keystoreProperties["MYAPP_RELEASE_KEY_PASSWORD"] as String
-      storeFile = file(keystoreProperties["MYAPP_RELEASE_STORE_FILE"] as String)
-      storePassword = keystoreProperties["MYAPP_RELEASE_STORE_PASSWORD"] as String
+  if (canSignRelease) {
+    signingConfigs {
+      create("release") {
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+        storeFile = releaseStoreFile
+        storePassword = releaseStorePassword
+      }
     }
   }
 
   buildTypes {
+    debug {
+      // All ABIs for emulator use.
+      ndk {
+        abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+      }
+    }
     release {
+      // The vendor finger-vein libs in jniLibs exist only for armeabi-v7a. Shipping any other
+      // ABI would make those devices skip them, so release contains armeabi-v7a only.
+      ndk {
+        abiFilters += "armeabi-v7a"
+      }
       isMinifyEnabled = false
       isShrinkResources = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      if (canSignRelease) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
-  }
-
-  kotlinOptions {
-    jvmTarget = "11"
-    freeCompilerArgs = listOf("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
 
   buildFeatures {
     compose = true
   }
 
-  sourceSets {
-    getByName("main") {
-      jniLibs.srcDirs("src/main/jniLibs")
-    }
-  }
+  // src/main/jniLibs is the default location, so no explicit sourceSets entry is needed.
 
-  packagingOptions {
-    pickFirsts += "**/libjnidispatch.so"
-
+  packaging {
+    // JNA needs the .so files extracted to disk.
     jniLibs {
       useLegacyPackaging = true
+      pickFirsts += "**/libjnidispatch.so"
     }
 
     resources.excludes += "META-INF/AL2.0"
     resources.excludes += "META-INF/LGPL2.1"
+  }
+}
+
+kotlin {
+  compilerOptions {
+    jvmTarget.set(JvmTarget.JVM_17)
+    freeCompilerArgs.add("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
   }
 }
 
@@ -114,15 +156,12 @@ dependencies {
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.appcompat.resources)
   implementation(libs.androidx.material)
+  implementation(libs.androidx.material.icons.core)
   implementation(libs.androidx.core.splashscreen)
-  implementation(libs.glide)
-  implementation(libs.compose)
   implementation(libs.androidx.datastore.preferences)
-  implementation(libs.accompanist.navigation.animation)
 
+  // Must match the bundled libjnidispatch.so; do not replace with the Maven JNA artifact.
   implementation(files("libs/jna.jar"))
-  implementation(files("libs/jna-platform.jar"))
-  implementation(files("libs/json-20220924.jar"))
 
   testImplementation(libs.junit)
   androidTestImplementation(libs.androidx.junit)
