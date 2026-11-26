@@ -1,14 +1,7 @@
 package com.thanes.wardstock.navigation
 
 import android.content.Context
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -19,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -62,6 +54,7 @@ import com.thanes.wardstock.screens.setting.dispense.DispenseTestTool
 import com.thanes.wardstock.services.internet.rememberConnectivityState
 import com.thanes.wardstock.ui.components.internet.NoInternetComposable
 import com.thanes.wardstock.ui.components.refill.RefillDrug
+import com.thanes.wardstock.ui.designsystem.WsTransitions
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -109,41 +102,13 @@ fun AppNavigation(
     Routes.Login.route
   }
 
-  val transitionSpec: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInHorizontally(
-      initialOffsetX = { fullWidth -> fullWidth },
-      animationSpec = tween(300, easing = FastOutSlowInEasing)
-    )
-  }
-
-  val popEnterSpec: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInHorizontally(
-      initialOffsetX = { fullWidth -> -fullWidth },
-      animationSpec = tween(300, easing = FastOutSlowInEasing)
-    )
-  }
-
-  val exitSpec: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    slideOutHorizontally(
-      targetOffsetX = { fullWidth -> -fullWidth },
-      animationSpec = tween(300, easing = FastOutSlowInEasing)
-    )
-  }
-
-  val popExitSpec: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    slideOutHorizontally(
-      targetOffsetX = { fullWidth -> fullWidth },
-      animationSpec = tween(300, easing = FastOutSlowInEasing)
-    )
-  }
-
   NavHost(
     navController = navController,
     startDestination = startDestination,
-    enterTransition = transitionSpec,
-    exitTransition = exitSpec,
-    popEnterTransition = popEnterSpec,
-    popExitTransition = popExitSpec,
+    enterTransition = WsTransitions.enter,
+    exitTransition = WsTransitions.exit,
+    popEnterTransition = WsTransitions.popEnter,
+    popExitTransition = WsTransitions.popExit,
     modifier = Modifier.padding(innerPadding)
   ) {
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings used internally by the design system (ui/designsystem). Prefix: ws_ -->
+<resources>
+  <string name="ws_back">ย้อนกลับ</string>
+  <string name="ws_clear">ล้าง</string>
+  <string name="ws_search">ค้นหา</string>
+  <string name="ws_show_password">แสดงรหัสผ่าน</string>
+  <string name="ws_hide_password">ซ่อนรหัสผ่าน</string>
+  <string name="ws_retry">ลองอีกครั้ง</string>
+  <string name="ws_loading">กำลังโหลด</string>
+  <string name="ws_increase">เพิ่ม</string>
+  <string name="ws_decrease">ลด</string>
+  <string name="ws_empty_title">ยังไม่มีข้อมูล</string>
+  <string name="ws_error_title">เกิดข้อผิดพลาด</string>
+  <string name="ws_step_pending">รอดำเนินการ</string>
+  <string name="ws_step_current">กำลังดำเนินการ</string>
+  <string name="ws_step_done">เสร็จสิ้น</string>
+  <string name="ws_step_error">ผิดพลาด</string>
+</resources>

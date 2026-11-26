@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings used internally by the design system (ui/designsystem). Prefix: ws_ -->
+<resources>
+  <string name="ws_back">Back</string>
+  <string name="ws_clear">Clear</string>
+  <string name="ws_search">Search</string>
+  <string name="ws_show_password">Show password</string>
+  <string name="ws_hide_password">Hide password</string>
+  <string name="ws_retry">Try again</string>
+  <string name="ws_loading">Loading</string>
+  <string name="ws_increase">Increase</string>
+  <string name="ws_decrease">Decrease</string>
+  <string name="ws_empty_title">Nothing here yet</string>
+  <string name="ws_error_title">Something went wrong</string>
+  <string name="ws_step_pending">Waiting</string>
+  <string name="ws_step_current">In progress</string>
+  <string name="ws_step_done">Completed</string>
+  <string name="ws_step_error">Failed</string>
+</resources>
