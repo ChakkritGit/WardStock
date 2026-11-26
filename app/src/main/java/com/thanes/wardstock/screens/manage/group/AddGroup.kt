@@ -1,14 +1,10 @@
 package com.thanes.wardstock.screens.manage.group
 
-import android.widget.Toast
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
@@ -17,9 +13,11 @@ import com.thanes.wardstock.data.viewModel.DrugViewModel
 import com.thanes.wardstock.data.viewModel.GroupViewModel
 import com.thanes.wardstock.data.viewModel.InventoryViewModel
 import com.thanes.wardstock.data.viewModel.RefillViewModel
-import com.thanes.wardstock.ui.components.appbar.AppBar
+import com.thanes.wardstock.screens.manage.shared.ManageFeedback
 import com.thanes.wardstock.ui.components.loadifempty.LoadIfEmpty
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 
@@ -31,28 +29,20 @@ fun AddGroup(
   refillSharedViewModel: RefillViewModel,
   drugSharedViewModel: DrugViewModel
 ) {
-  val context = LocalContext.current
   var canClick by remember { mutableStateOf(true) }
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
+  val messenger = rememberWsMessenger()
   val successMessage = stringResource(R.string.successfully)
   val completeFieldMessage = stringResource(R.string.complete_field)
-
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
 
   LoadIfEmpty(inventorySharedViewModel.inventoryState) { inventorySharedViewModel.fetchInventory() }
   LoadIfEmpty(inventorySharedViewModel.inventoryExitsState) { inventorySharedViewModel.fetchInventoryExits() }
   LoadIfEmpty(drugSharedViewModel.drugState) { drugSharedViewModel.fetchDrug() }
   LoadIfEmpty(drugSharedViewModel.drugExitsState) { drugSharedViewModel.fetchDrugExits() }
 
-  Scaffold(
+  WsScaffold(
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.add_group),
         onBack = {
           if (canClick) {
@@ -62,17 +52,17 @@ fun AddGroup(
         }
       )
     },
-    containerColor = Colors.BlueGrey100
+    messenger = messenger
   ) { innerPadding ->
     GroupFormScreen(
-      context = context,
-      innerPadding = innerPadding,
+      padding = innerPadding,
       isLoading = isLoading,
       navController = navController,
       inventorySharedViewModel = inventorySharedViewModel,
       groupSharedViewModel = groupSharedViewModel,
       refillSharedViewModel = refillSharedViewModel,
       drugSharedViewModel = drugSharedViewModel,
+      messenger = messenger,
       initialData = null,
       onSubmit = { formState ->
         if (isLoading) return@GroupFormScreen true
@@ -83,7 +73,7 @@ fun AddGroup(
                 && formState.inventories.isNotEmpty()
 
         if (!isValid) {
-          errorMessage = completeFieldMessage
+          messenger.error(completeFieldMessage)
           isLoading = false
           return@GroupFormScreen false
         }
@@ -99,7 +89,7 @@ fun AddGroup(
           )
 
           return@GroupFormScreen if (response.isSuccessful) {
-            errorMessage = successMessage
+            ManageFeedback.pending = successMessage
             groupSharedViewModel.fetchGroup()
             drugSharedViewModel.fetchDrugExits()
             inventorySharedViewModel.fetchInventoryExits()
@@ -108,12 +98,11 @@ fun AddGroup(
             true
           } else {
             val errorJson = response.errorBody()?.string()
-            val message = parseErrorMessage(response.code(), errorJson)
-            errorMessage = message
+            messenger.error(parseErrorMessage(response.code(), errorJson))
             false
           }
         } catch (e: Exception) {
-          errorMessage = parseExceptionMessage(e)
+          messenger.error(parseExceptionMessage(e))
           false
         } finally {
           isLoading = false

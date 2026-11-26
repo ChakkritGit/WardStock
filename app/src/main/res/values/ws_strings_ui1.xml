@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ui1_stage_lock">Lock rack</string>
+  <string name="ui1_stage_door">Open door</string>
+  <string name="ui1_stage_lift">Move lift</string>
+  <string name="ui1_stage_dispense">Dispense</string>
+  <string name="ui1_stage_return">Return lift</string>
+  <string name="ui1_stage_close">Close door</string>
+  <string name="ui1_stage_done">Done</string>
+
+  <string name="ui1_simulator">SIMULATOR</string>
+  <string name="ui1_dispense_action">Dispense</string>
+  <string name="ui1_dispense_failed_title">Dispensing failed</string>
+  <string name="ui1_dispense_failed_slot">Could not dispense from slot %1$d. Please check the machine.</string>
+  <string name="ui1_dispense_failed_order">The machine could not complete this order. Please check the machine.</string>
+  <string name="ui1_dispense_complete">All items dispensed</string>
+  <string name="ui1_dispense_incomplete">Not all items were dispensed. Not enough stock.</string>
+  <string name="ui1_dispense_cancelled">Dispensing cancelled</string>
+
+  <string name="ui1_continue_title">Continue dispensing</string>
+  <string name="ui1_continue_body">Please take the medicine from the previous slot, then confirm to continue.</string>
+  <string name="ui1_continue_confirm">Confirm (medicine taken)</string>
+  <string name="ui1_continue_cancel">Cancel all</string>
+
+  <string name="ui1_auth_title">Confirm identity</string>
+  <string name="ui1_auth_body">This drug must be approved by a user with a higher role.</string>
+  <string name="ui1_auth_username">Username</string>
+  <string name="ui1_auth_password">Password</string>
+  <string name="ui1_auth_allow">Approve</string>
+  <string name="ui1_auth_close">Close</string>
+  <string name="ui1_auth_error">Incorrect username or password</string>
+
+  <string name="ui1_label_order_no">Order no.</string>
+  <string name="ui1_label_hn">HN</string>
+  <string name="ui1_label_ward">Ward</string>
+  <string name="ui1_label_priority">Priority</string>
+  <string name="ui1_status_waiting">Waiting</string>
+  <string name="ui1_status_dispensing">Preparing</string>
+  <string name="ui1_status_done">Done</string>
+  <string name="ui1_status_error">Error</string>
+  <string name="ui1_min_max">Min %1$d | Max %2$d | Slot %3$s</string>
+  <string name="ui1_scan_hint">Use the barcode scanner to start a new order</string>
+  <string name="ui1_no_connection_hint">Check the network cable or Wi-Fi, then try again.</string>
+</resources>

@@ -1,14 +1,19 @@
 package com.thanes.wardstock.screens.setting
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,17 +22,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.UserData
 import com.thanes.wardstock.data.models.UserRole
 import com.thanes.wardstock.data.store.DataManager
+import com.thanes.wardstock.navigation.Routes
 import com.thanes.wardstock.screens.setting.dispense.DispenseTestToolList
 import com.thanes.wardstock.screens.setting.language.LanguageSwitcher
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.components.jna.JnaSetting
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.theme.WsTheme
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -39,9 +44,9 @@ fun SettingScreen(navController: NavHostController, context: Context) {
     userData = DataManager.getUserData(context).first()
   }
 
-  Scaffold(
+  WsScaffold(
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.settings),
         onBack = {
           if (canClick) {
@@ -50,22 +55,45 @@ fun SettingScreen(navController: NavHostController, context: Context) {
           }
         }
       )
-    },
-    containerColor = Colors.BlueGrey100
+    }
   ) { innerPadding ->
-    Box(modifier = Modifier.padding(innerPadding)) {
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(innerPadding)
+        .verticalScroll(rememberScrollState())
+        .padding(
+          horizontal = WsTheme.spacing.screenHorizontal,
+          vertical = WsTheme.spacing.screenVertical
+        ),
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+    ) {
+      SectionTitle(stringResource(R.string.ui4_settings_general))
+      LanguageSwitcher(context)
+
+      SectionTitle(stringResource(R.string.ui4_settings_devices))
+      AnimatedVisibility(
+        visible = userData != null && userData?.role == UserRole.SUPER,
+        enter = fadeIn(WsTheme.motion.medium()) + expandVertically(WsTheme.motion.medium()),
+        exit = fadeOut(WsTheme.motion.short()) + shrinkVertically(WsTheme.motion.short())
       ) {
-        LanguageSwitcher(context)
-        if (userData != null && userData?.role == UserRole.SUPER) {
-          DispenseTestToolList(navController)
-        }
-        JnaSetting(navController)
+        DispenseTestToolList(navController)
       }
+      SettingsNavRow(
+        title = stringResource(R.string.finger_print),
+        iconRes = R.drawable.fingerprint_24px,
+        onClick = { navController.navigate(Routes.FingerPrintVein.route) }
+      )
     }
   }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.titleSmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(top = WsTheme.spacing.xs)
+  )
 }

@@ -2,42 +2,38 @@ package com.thanes.wardstock.screens.login
 
 import android.app.Activity
 import android.content.Context
-import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DividerDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -46,40 +42,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.AuthViewModel
 import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
 import com.thanes.wardstock.navigation.Routes
-import com.thanes.wardstock.screens.fvverify.MainDisplay
+import com.thanes.wardstock.screens.fvverify.FingerScannerCard
+import com.thanes.wardstock.screens.fvverify.rememberRecentLogs
 import com.thanes.wardstock.ui.components.keyboard.Keyboard
 import com.thanes.wardstock.ui.components.system.HideSystemControll
-import com.thanes.wardstock.ui.components.utils.GradientButton
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsButtonVariant
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsDialog
+import com.thanes.wardstock.ui.designsystem.components.WsDialogAction
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsStatusBadge
+import com.thanes.wardstock.ui.designsystem.components.WsTextField
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 
 @Composable
 fun LoginScreen(
@@ -94,8 +94,8 @@ fun LoginScreen(
   var isLoading by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf("") }
   var isLoadingFinger by remember { mutableStateOf(false) }
-  var showPass by remember { mutableStateOf(false) }
   var showDialog by remember { mutableStateOf(false) }
+  var entered by remember { mutableStateOf(false) }
 
   val isLockedOut by fingerVeinViewModel.isLockedOut
   val lockoutCountdown by fingerVeinViewModel.lockoutCountdown
@@ -105,6 +105,7 @@ fun LoginScreen(
   val focusRequesterPassword = remember { FocusRequester() }
   val keyboardController = LocalSoftwareKeyboardController.current
   val hideKeyboard = Keyboard.hideKeyboard()
+  val messenger = rememberWsMessenger()
 
   val completeFieldMessage = stringResource(R.string.complete_field)
   val userDataInCompleteMessage = stringResource(R.string.userData_InComplete)
@@ -185,6 +186,8 @@ fun LoginScreen(
     }
   }
 
+  LaunchedEffect(Unit) { entered = true }
+
   LaunchedEffect(verifiedUid) {
     if (verifiedUid.isNotEmpty()) {
       handleLoginWithFinger(verifiedUid)
@@ -193,324 +196,94 @@ fun LoginScreen(
 
   LaunchedEffect(errorMessage) {
     if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
+      messenger.error(errorMessage)
       errorMessage = ""
     }
   }
 
-  Box(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(
-        brush = Brush.linearGradient(
-          colors = listOf(
-            Colors.BlueSky.copy(alpha = 0.9f),
-            Colors.BluePrimary,
-          ), start = Offset(0.5f, 0f), end = Offset.Infinite
-        )
-      )
-  ) {
-    Box(
+  WsScaffold(messenger = messenger) { innerPadding ->
+    BoxWithConstraints(
       modifier = Modifier
-        .size(120.dp)
-        .offset(x = 50.dp, y = 80.dp)
-        .clip(RoundedCornerShape(60.dp))
-        .background(Color.White.copy(alpha = 0.1f))
-    )
-
-    Box(
-      modifier = Modifier
-        .size(80.dp)
-        .offset(x = 300.dp, y = 150.dp)
-        .clip(RoundedCornerShape(40.dp))
-        .background(Color.White.copy(alpha = 0.15f))
-    )
-
-    Column(
-      modifier = Modifier
+        .padding(innerPadding)
         .fillMaxSize()
-        .padding(horizontal = 52.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center
     ) {
-      Card(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(16.dp)
-          .clip(RoundedCornerShape(RoundRadius.Large))
-          .background(
-            color = Colors.BlueGrey100.copy(alpha = 0.25f),
-            shape = RoundedCornerShape(RoundRadius.Large)
-          ),
-        shape = RoundedCornerShape(RoundRadius.Large),
-        colors = CardDefaults.cardColors(
-          containerColor = Color.Transparent
-        )
-      ) {
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(32.dp)
-        ) {
-          Column {
-            Image(
-              painter = painterResource(R.drawable.login_banner),
-              contentDescription = "LoginBanner",
-              modifier = Modifier
-                .width(290.dp)
-                .height(290.dp),
-              contentScale = ContentScale.Fit
-            )
-            Text(
-              text = stringResource(R.string.app_title_login),
-              fontSize = 32.sp,
-              fontWeight = FontWeight.ExtraBold,
-              color = Colors.BlueGrey120,
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
-            )
-            Text(
-              text = stringResource(R.string.app_description_login),
-              fontSize = 22.sp,
-              fontWeight = FontWeight.Medium,
-              color = Colors.BlueGrey100,
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
-            )
-          }
+      val wide = maxWidth >= 840.dp
 
-          Spacer(modifier = Modifier.height(32.dp))
-
-          OutlinedTextField(
-            value = userName,
-            onValueChange = { userName = it },
-            label = { Text(stringResource(R.string.username_field)) },
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(60.dp),
-            shape = RoundedCornerShape(RoundRadius.Large),
-            textStyle = TextStyle(fontSize = 20.sp),
-            leadingIcon = {
-              Icon(
-                painter = painterResource(R.drawable.person_24px),
-                contentDescription = "User Icon",
-                tint = Colors.BlueGrey100,
-                modifier = Modifier.size(32.dp)
-              )
-            },
-            singleLine = true,
-            maxLines = 1,
-            keyboardOptions = KeyboardOptions.Default.copy(
-              imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-              onNext = {
-                focusRequesterPassword.requestFocus()
-              }),
-            colors = TextFieldDefaults.colors(
-              focusedTextColor = Colors.BlueGrey100,
-              unfocusedTextColor = Colors.BlueGrey100,
-              focusedIndicatorColor = Colors.BlueGrey100,
-              unfocusedIndicatorColor = Colors.BlueGrey100.copy(alpha = 0.5f),
-              focusedLabelColor = Colors.BlueGrey100,
-              unfocusedLabelColor = Colors.BlueGrey100,
-              cursorColor = Colors.BlueGrey100,
-              focusedContainerColor = Color.Transparent,
-              unfocusedContainerColor = Color.Transparent,
-              disabledContainerColor = Color.Transparent,
-              errorContainerColor = Color.Transparent,
-              focusedLeadingIconColor = Colors.BlueGrey100
-            )
-          )
-
-          Spacer(modifier = Modifier.height(16.dp))
-
-          OutlinedTextField(
-            value = userPassword,
-            onValueChange = { userPassword = it },
-            label = { Text(stringResource(R.string.password_field)) },
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(60.dp)
-              .focusRequester(focusRequesterPassword),
-            shape = RoundedCornerShape(RoundRadius.Large),
-            visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
-            textStyle = TextStyle(fontSize = 20.sp),
-            leadingIcon = {
-              Icon(
-                painter = painterResource(R.drawable.lock_24px),
-                contentDescription = "Password Icon",
-                tint = Colors.BlueGrey100,
-                modifier = Modifier.size(32.dp)
-              )
-            },
-            singleLine = true,
-            maxLines = 1,
-            trailingIcon = {
-              IconButton(
-                modifier = Modifier.padding(end = 4.dp), onClick = { showPass = !showPass }) {
-                Icon(
-                  painter = painterResource(
-                    if (!showPass) R.drawable.visibility_24px else R.drawable.visibility_off_24px
-                  ),
-                  contentDescription = if (showPass) "Hide password" else "Show password",
-                  tint = Colors.BlueGrey100,
-                  modifier = Modifier
-                    .size(32.dp)
-                )
-              }
-            },
-            keyboardOptions = KeyboardOptions.Default.copy(
-              imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(
-              onDone = {
-                keyboardController?.hide()
-                handleLogin()
-              }),
-            colors = TextFieldDefaults.colors(
-              focusedTextColor = Colors.BlueGrey100,
-              unfocusedTextColor = Colors.BlueGrey100,
-              focusedIndicatorColor = Colors.BlueGrey100,
-              unfocusedIndicatorColor = Colors.BlueGrey100.copy(alpha = 0.5f),
-              focusedLabelColor = Colors.BlueGrey100,
-              unfocusedLabelColor = Colors.BlueGrey100,
-              cursorColor = Colors.BlueGrey100,
-              focusedContainerColor = Color.Transparent,
-              unfocusedContainerColor = Color.Transparent,
-              disabledContainerColor = Color.Transparent,
-              errorContainerColor = Color.Transparent,
-              focusedLeadingIconColor = Colors.BlueGrey100
-            )
-          )
-
-          Spacer(modifier = Modifier.height(24.dp))
-
-          GradientButton(
-            onClick = {
-              if (isLoading) return@GradientButton
-              handleLogin()
-            },
-            shape = RoundedCornerShape(RoundRadius.Large),
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(56.dp),
-            enabled = !isLoading
-          ) {
-            if (isLoading) {
-              CircularProgressIndicator(
-                color = Colors.BlueGrey100, strokeWidth = 2.dp, modifier = Modifier.size(24.dp)
-              )
+      val form: @Composable (Modifier) -> Unit = { modifier ->
+        LoginFormCard(
+          modifier = modifier,
+          userName = userName,
+          onUserNameChange = { userName = it },
+          userPassword = userPassword,
+          onPasswordChange = { userPassword = it },
+          focusRequesterPassword = focusRequesterPassword,
+          isLoading = isLoading,
+          isLoadingFinger = isLoadingFinger,
+          isLockedOut = isLockedOut,
+          lockoutCountdown = lockoutCountdown,
+          onLogin = { if (!isLoading) handleLogin() },
+          onPasswordDone = {
+            keyboardController?.hide()
+            handleLogin()
+          },
+          onFingerLogin = {
+            if (isLockedOut) {
+//              fingerVeinViewModel.resetLockout()
+              messenger.info(R.string.ui3_login_unlocked)
             } else {
-              Text(
-                stringResource(R.string.sign_in),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Colors.BlueGrey100
-              )
+              fingerVeinViewModel.toggleVerify()
+              showDialog = true
             }
           }
+        )
+      }
 
-          Spacer(modifier = Modifier.height(16.dp))
-
+      if (wide) {
+        Row(
+          modifier = Modifier.fillMaxSize(),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          LoginHero(
+            entered = entered,
+            compact = false,
+            modifier = Modifier
+              .weight(1f)
+              .fillMaxHeight()
+              .padding(WsTheme.spacing.md)
+          )
           Box(
             modifier = Modifier
-              .fillMaxWidth()
-              .wrapContentSize(Alignment.CenterEnd)
+              .weight(1f)
+              .fillMaxHeight()
+              .verticalScroll(rememberScrollState())
+              .padding(WsTheme.spacing.lg),
+            contentAlignment = Alignment.Center
           ) {
-            TextButton(onClick = { /* TODO: Forgot password */ }) {
-              Text(
-                stringResource(R.string.forget_password),
-                color = Colors.BlueGrey100,
-                fontSize = 18.sp
-              )
-            }
-          }
-
-          Spacer(modifier = Modifier.height(14.dp))
-
-          Row(
-            modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically
-          ) {
-            HorizontalDivider(
-              modifier = Modifier
-                .weight(0.5f)
-                .height(1.dp),
-              thickness = DividerDefaults.Thickness, color = Colors.BlueGrey80
-            )
-            Text(
-              text = stringResource(R.string.or),
-              modifier = Modifier.padding(horizontal = 8.dp),
-              color = Colors.BlueGrey80,
-              fontWeight = FontWeight.Medium
-            )
-            HorizontalDivider(
-              modifier = Modifier
-                .weight(0.5f)
-                .height(1.dp),
-              thickness = DividerDefaults.Thickness, color = Colors.BlueGrey80
-            )
-          }
-
-          Spacer(modifier = Modifier.height(16.dp))
-
-          Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-          ) {
-            GradientButton(
-              onClick = {
-                if (isLockedOut) {
-//                  fingerVeinViewModel.resetLockout()
-                  Toast.makeText(context, "ระบบถูกปลดล็อกแล้ว", Toast.LENGTH_SHORT).show()
-                } else {
-                  fingerVeinViewModel.toggleVerify()
-                  showDialog = true
-                }
-              },
-              shape = RoundedCornerShape(RoundRadius.Large),
-              modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .border(1.dp, Colors.BlueGrey100, RoundedCornerShape(RoundRadius.Large)),
-              enabled = !isLoadingFinger,
-              gradient = Brush.verticalGradient(
-                colors = listOf(
-                  if (isLockedOut) Color.Gray.copy(alpha = 0.2f) else Color.Transparent,
-                  if (isLockedOut) Color.Gray.copy(alpha = 0.2f) else Color.Transparent
-                )
-              )
+            androidx.compose.animation.AnimatedVisibility(
+              visible = entered,
+              enter = fadeIn(WsTheme.motion.long()) +
+                  slideInVertically(WsTheme.motion.long()) { it / 8 }
             ) {
-              if (isLoadingFinger) {
-                CircularProgressIndicator(
-                  color = Colors.BlueGrey100,
-                  strokeWidth = 2.dp,
-                  modifier = Modifier.size(24.dp)
-                )
-              } else {
-                Row(
-                  horizontalArrangement = Arrangement.Center,
-                  verticalAlignment = Alignment.CenterVertically,
-                  modifier = Modifier.fillMaxWidth()
-                ) {
-                  Icon(
-                    painter = painterResource(R.drawable.fingerprint_24px),
-                    contentDescription = "fingerprint_24px",
-                    tint = Colors.BlueGrey100,
-                    modifier = Modifier.size(24.dp)
-                  )
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text(
-                    stringResource(R.string.sign_in_with_finger),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Colors.BlueGrey100
-                  )
-                }
-              }
+              form(Modifier.widthIn(max = 520.dp))
             }
+          }
+        }
+      } else {
+        Column(
+          modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(WsTheme.spacing.md),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.lg)
+        ) {
+          LoginHero(entered = entered, compact = true, modifier = Modifier.fillMaxWidth())
+          AnimatedVisibility(
+            visible = entered,
+            enter = fadeIn(WsTheme.motion.long()) +
+                slideInVertically(WsTheme.motion.long()) { it / 8 }
+          ) {
+            form(Modifier.widthIn(max = 520.dp))
           }
         }
       }
@@ -527,57 +300,230 @@ fun LoginScreen(
   }
 
   if (showDialog) {
-    AlertDialog(
-      properties = DialogProperties(
-        dismissOnBackPress = false,
-        dismissOnClickOutside = false,
-        usePlatformDefaultWidth = false
-      ),
+    val logs = fingerVeinViewModel.logMessages
+    val recentLogs = rememberRecentLogs(logs)
+    WsDialog(
       onDismissRequest = { },
-      text = {
+      title = stringResource(R.string.ui3_fv_title),
+      tone = WsTone.Info,
+      icon = ImageVector.vectorResource(R.drawable.fingerprint_24px),
+      dismissOnOutsideClick = false,
+      primaryAction = WsDialogAction(
+        label = if (isLockedOut) stringResource(R.string.close) else stringResource(R.string.cancel),
+        onClick = {
+          fingerVeinViewModel.toggleVerify()
+          showDialog = false
+        }
+      )
+    ) {
+      FingerScannerCard(
+        bitmap = fingerVeinViewModel.imageBitmap.value,
+        isActive = isVerifying,
+        lastLogMessage = logs.firstOrNull().orEmpty(),
+        isLockedOut = isLockedOut,
+        lockoutCountdown = lockoutCountdown,
+        recentLogs = recentLogs
+      )
+    }
+  }
+}
+
+@Composable
+private fun LoginHero(entered: Boolean, compact: Boolean, modifier: Modifier = Modifier) {
+  val colors = WsTheme.colors
+  val motion = WsTheme.motion
+  val locale = LocalConfiguration.current.locales[0]
+  val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
+  val dateFormat = remember(locale) { SimpleDateFormat("EEEE d MMMM yyyy", locale) }
+  // Wake up once per minute, aligned to the minute boundary.
+  val now by produceState(initialValue = System.currentTimeMillis()) {
+    while (true) {
+      val current = System.currentTimeMillis()
+      value = current
+      delay(60_000L - current % 60_000L)
+    }
+  }
+  val timeText by remember(timeFormat) { derivedStateOf { timeFormat.format(Date(now)) } }
+  val dateText by remember(dateFormat) { derivedStateOf { dateFormat.format(Date(now)) } }
+
+  Box(
+    modifier = modifier
+      .clip(WsTheme.shapes.dialog)
+      .background(colors.heroGradient)
+  ) {
+    Box(
+      modifier = Modifier
+        .size(240.dp)
+        .offset(x = (-60).dp, y = (-60).dp)
+        .background(colors.onBrand.copy(alpha = 0.08f), CircleShape)
+    )
+    Box(
+      modifier = Modifier
+        .align(Alignment.BottomEnd)
+        .size(180.dp)
+        .offset(x = 50.dp, y = 50.dp)
+        .background(colors.onBrand.copy(alpha = 0.1f), CircleShape)
+    )
+
+    AnimatedVisibility(
+      visible = entered,
+      enter = fadeIn(motion.long()) + slideInVertically(motion.long()) { it / 10 },
+      modifier = Modifier.align(Alignment.Center)
+    ) {
+      Column(
+        modifier = Modifier.padding(WsTheme.spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+      ) {
+        Image(
+          painter = painterResource(R.drawable.login_banner),
+          contentDescription = stringResource(R.string.ui3_login_logo),
+          modifier = Modifier.size(if (compact) 160.dp else 280.dp),
+          contentScale = ContentScale.Fit
+        )
+        Text(
+          text = stringResource(R.string.app_title_login),
+          style = MaterialTheme.typography.headlineMedium,
+          color = colors.onBrand,
+          textAlign = TextAlign.Center
+        )
+        Text(
+          text = stringResource(R.string.app_description_login),
+          style = MaterialTheme.typography.titleMedium,
+          color = colors.onBrand.copy(alpha = 0.85f),
+          textAlign = TextAlign.Center
+        )
         Column(
-          verticalArrangement = Arrangement.spacedBy(16.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.padding(top = WsTheme.spacing.sm),
+          horizontalAlignment = Alignment.CenterHorizontally
         ) {
-          MainDisplay(
-            bitmap = fingerVeinViewModel.imageBitmap.value,
-            isVerifying = isVerifying,
-            lastLogMessage = fingerVeinViewModel.logMessages.first(),
-            isLockedOut = isLockedOut,
-            lockoutCountdown = lockoutCountdown
+          Text(
+            text = timeText,
+            style = WsTheme.typography.numeralMedium,
+            color = colors.onBrand
+          )
+          Text(
+            text = dateText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onBrand.copy(alpha = 0.85f)
           )
         }
-      },
-      confirmButton = {},
-      dismissButton = {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-          GradientButton(
-            onClick = {
-              fingerVeinViewModel.toggleVerify()
-              showDialog = false
-            },
-            shape = RoundedCornerShape(RoundRadius.Medium),
-            gradient = Brush.verticalGradient(
-              colors = listOf(
-                Colors.BlueGrey80,
-                Colors.BlueGrey80
-              )
-            ),
-            modifier = Modifier
-              .fillMaxWidth(0.8f)
-              .height(56.dp)
-          ) {
-            Text(
-              text = if (isLockedOut) stringResource(R.string.close) else stringResource(R.string.cancel),
-              fontFamily = ibmpiexsansthailooped,
-              color = Colors.BlueSecondary,
-              fontSize = 20.sp
-            )
-          }
-        }
-      },
-      containerColor = Colors.BlueGrey100,
-    )
+      }
+    }
+  }
+}
+
+@Composable
+private fun LoginFormCard(
+  userName: String,
+  onUserNameChange: (String) -> Unit,
+  userPassword: String,
+  onPasswordChange: (String) -> Unit,
+  focusRequesterPassword: FocusRequester,
+  isLoading: Boolean,
+  isLoadingFinger: Boolean,
+  isLockedOut: Boolean,
+  lockoutCountdown: Int,
+  onLogin: () -> Unit,
+  onPasswordDone: () -> Unit,
+  onFingerLogin: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val scheme = MaterialTheme.colorScheme
+
+  WsCard(
+    modifier = modifier.fillMaxWidth(),
+    raised = true,
+    contentPadding = PaddingValues(WsTheme.spacing.lg)
+  ) {
+    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+      Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)) {
+        Text(
+          text = stringResource(R.string.sign_in),
+          style = MaterialTheme.typography.headlineSmall,
+          color = scheme.onSurface
+        )
+        Text(
+          text = stringResource(R.string.ui3_login_welcome),
+          style = MaterialTheme.typography.bodyLarge,
+          color = scheme.onSurfaceVariant
+        )
+      }
+
+      WsTextField(
+        value = userName,
+        onValueChange = onUserNameChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = stringResource(R.string.username_field),
+        leadingIcon = ImageVector.vectorResource(R.drawable.person_24px),
+        keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { focusRequesterPassword.requestFocus() })
+      )
+
+      WsTextField(
+        value = userPassword,
+        onValueChange = onPasswordChange,
+        modifier = Modifier
+          .fillMaxWidth()
+          .focusRequester(focusRequesterPassword),
+        label = stringResource(R.string.password_field),
+        leadingIcon = ImageVector.vectorResource(R.drawable.lock_24px),
+        isPassword = true,
+        keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onPasswordDone() })
+      )
+
+      WsButton(
+        text = stringResource(R.string.sign_in),
+        onClick = onLogin,
+        size = WsButtonSize.Large,
+        fullWidth = true,
+        loading = isLoading
+      )
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End
+      ) {
+        WsButton(
+          text = stringResource(R.string.forget_password),
+          onClick = { /* TODO: Forgot password */ },
+          variant = WsButtonVariant.Text
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+      ) {
+        HorizontalDivider(modifier = Modifier.weight(1f), color = scheme.outlineVariant)
+        Text(
+          text = stringResource(R.string.or),
+          style = MaterialTheme.typography.labelMedium,
+          color = scheme.onSurfaceVariant
+        )
+        HorizontalDivider(modifier = Modifier.weight(1f), color = scheme.outlineVariant)
+      }
+
+      WsButton(
+        text = stringResource(R.string.sign_in_with_finger),
+        onClick = onFingerLogin,
+        variant = if (isLockedOut) WsButtonVariant.Tonal else WsButtonVariant.Secondary,
+        size = WsButtonSize.Large,
+        leadingIcon = ImageVector.vectorResource(R.drawable.fingerprint_24px),
+        fullWidth = true,
+        loading = isLoadingFinger,
+        enabled = !isLoadingFinger
+      )
+
+      AnimatedVisibility(visible = isLockedOut) {
+        WsStatusBadge(
+          text = stringResource(R.string.ui3_login_locked_badge, lockoutCountdown),
+          tone = WsTone.Danger,
+          dot = true
+        )
+      }
+    }
   }
 }

@@ -1,32 +1,25 @@
 package com.thanes.wardstock.screens.manage.user
 
 import android.content.Context
-import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,23 +27,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
 import com.thanes.wardstock.data.viewModel.UserViewModel
-import com.thanes.wardstock.screens.fvverify.MainDisplay
+import com.thanes.wardstock.screens.fvverify.FingerScannerCard
+import com.thanes.wardstock.screens.fvverify.rememberRecentLogs
 import com.thanes.wardstock.ui.components.loading.LoadingDialog
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTextField
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.launch
@@ -60,7 +55,6 @@ data class BiometricData(
   val description: String? = "Fingerprint"
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddFingerprint(
   navController: NavHostController,
@@ -71,18 +65,23 @@ fun AddFingerprint(
   var description by remember { mutableStateOf("") }
   var featureData by remember { mutableStateOf<String?>(null) }
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
   val scope = rememberCoroutineScope()
+  val messenger = rememberWsMessenger()
 
   val isEnrolling by fingerVeinViewModel.isEnrolling
-  val lastEnrolledTemplate by fingerVeinViewModel.lastEnrolledTemplate
-  val customMessage by remember { mutableStateOf(fingerVeinViewModel.logMessages) }
+  val logs = fingerVeinViewModel.logMessages
+  val latestLog by remember(logs) { derivedStateOf { logs.firstOrNull().orEmpty() } }
+  val recentLogs = rememberRecentLogs(logs)
+
+  val needScanMessage = stringResource(R.string.ui3_fp_need_scan)
+  val addedMessage = stringResource(R.string.ui3_fp_added)
+  val userMissingMessage = stringResource(R.string.ui3_fp_user_missing)
 
   fun handleAddFingerprint() {
     if (isLoading) return
     val feature = featureData
     if (description.isBlank() || feature.isNullOrBlank()) {
-      Toast.makeText(context, "กรุณาสแกนลายนิ้วมือและใส่คำอธิบาย", Toast.LENGTH_SHORT).show()
+      messenger.warning(needScanMessage)
       return
     }
 
@@ -96,15 +95,15 @@ fun AddFingerprint(
         )
 
         if (response.isSuccessful) {
-          Toast.makeText(context, "เพิ่มลายนิ้วมือสำเร็จ", Toast.LENGTH_SHORT).show()
+          ManageFlash.post(addedMessage)
           fingerVeinViewModel.reloadAllBiometrics()
           userSharedViewModel.fetchUserFingerprint(userSharedViewModel.selectedUser?.id ?: "")
           navController.popBackStack()
         } else {
-          errorMessage = response.errorMessage()
+          messenger.error(response.errorMessage())
         }
       } catch (e: Exception) {
-        errorMessage = parseExceptionMessage(e)
+        messenger.error(parseExceptionMessage(e))
       } finally {
         isLoading = false
       }
@@ -116,7 +115,7 @@ fun AddFingerprint(
     if (user != null) {
       fingerVeinViewModel.enroll(user.id, user.display)
     } else {
-      Toast.makeText(context, "ไม่พบข้อมูลผู้ใช้", Toast.LENGTH_LONG).show()
+      ManageFlash.post(userMissingMessage, WsTone.Danger)
       navController.popBackStack()
     }
   }
@@ -134,110 +133,118 @@ fun AddFingerprint(
     }
   }
 
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
-
   LoadingDialog(isRemoving = isLoading)
 
-  Scaffold(
+  val canSubmit = description.isNotBlank() && !featureData.isNullOrBlank() && !isLoading
+
+  WsScaffold(
     topBar = {
-      TopAppBar(
-        title = {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-              .clip(RoundedCornerShape(RoundRadius.Large))
-              .clickable(onClick = { navController.popBackStack() })
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.arrow_back_ios_new_24px),
-              contentDescription = "arrow_back_ios_new_24px",
-              tint = Colors.BluePrimary,
-              modifier = Modifier
-                .size(44.dp)
-                .padding(6.dp)
-            )
-            Text(
-              text = stringResource(R.string.add_finger_vein),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              fontWeight = FontWeight.Medium,
-              fontFamily = ibmpiexsansthailooped,
-              fontSize = 22.sp,
-              modifier = Modifier
-                .widthIn(max = 500.dp)
-                .padding(end = 14.dp)
-            )
-          }
-        },
-        actions = {
-          TextButton(
-            onClick = { handleAddFingerprint() },
-            enabled = !description.isBlank() && !featureData.isNullOrBlank() && !isLoading
-          ) {
-            Text(stringResource(R.string.done_button))
-          }
-        },
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-          containerColor = Colors.BlueGrey100,
-          titleContentColor = Colors.BluePrimary,
-        ),
+      WsTopBar(
+        title = stringResource(R.string.add_finger_vein),
+        onBack = { navController.popBackStack() }
       )
     },
-    containerColor = Colors.BlueGrey100
-  ) { innerPadding ->
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(innerPadding)
-        .padding(16.dp),
-      horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-      MainDisplay(
-        bitmap = fingerVeinViewModel.imageBitmap.value,
-        isVerifying = isEnrolling,
-        lastLogMessage = customMessage.first(),
-        isLockedOut = false,
-        lockoutCountdown = 0
-      )
-
-      Spacer(modifier = Modifier.height(16.dp))
-
-      OutlinedTextField(
-        value = description,
-        onValueChange = { description = it },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("คำอธิบาย (เช่น นิ้วชี้ขวา)") },
-        singleLine = true,
-        shape = RoundedCornerShape(RoundRadius.Large),
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Colors.BlueGrey120,
-          unfocusedContainerColor = Colors.BlueGrey120,
-          focusedBorderColor = Colors.BluePrimary,
-        )
-      )
-
-      if (!lastEnrolledTemplate.isNullOrBlank()) {
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
+    bottomBar = {
+      Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = WsTheme.elevation.raised) {
+        Box(
           modifier = Modifier
             .fillMaxWidth()
-            .background(Colors.success.copy(0.1f), RoundedCornerShape(RoundRadius.Large))
-            .padding(16.dp)
+            .padding(
+              horizontal = WsTheme.spacing.screenHorizontal,
+              vertical = WsTheme.spacing.sm
+            ),
+          contentAlignment = Alignment.Center
         ) {
-          Icon(
-            painter = painterResource(id = R.drawable.check_24px),
-            contentDescription = "Success",
-            tint = Colors.success
+          WsButton(
+            text = stringResource(R.string.done_button),
+            onClick = { handleAddFingerprint() },
+            size = WsButtonSize.Large,
+            leadingIcon = Icons.Default.Check,
+            enabled = canSubmit,
+            loading = isLoading,
+            fullWidth = true
           )
-          Spacer(modifier = Modifier.width(8.dp))
-          Text("สแกนลายนิ้วมือสำเร็จแล้ว", color = Colors.success)
+        }
+      }
+    },
+    messenger = messenger
+  ) { innerPadding ->
+    BoxWithConstraints(
+      modifier = Modifier
+        .padding(innerPadding)
+        .fillMaxSize()
+    ) {
+      val wide = maxWidth >= 840.dp
+
+      val scanner: @Composable (Modifier) -> Unit = { modifier ->
+        FingerScannerCard(
+          bitmap = fingerVeinViewModel.imageBitmap.value,
+          isActive = isEnrolling,
+          lastLogMessage = latestLog,
+          isLockedOut = false,
+          lockoutCountdown = 0,
+          modifier = modifier,
+          completed = !featureData.isNullOrBlank(),
+          showGuidance = true,
+          recentLogs = recentLogs
+        )
+      }
+      val details: @Composable (Modifier) -> Unit = { modifier ->
+        WsCard(modifier = modifier.fillMaxWidth()) {
+          Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+            Text(
+              text = stringResource(R.string.ui3_fp_section_details),
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.onSurface
+            )
+            WsTextField(
+              value = description,
+              onValueChange = { description = it },
+              modifier = Modifier.fillMaxWidth(),
+              label = stringResource(R.string.ui3_fp_description_label),
+              supportingText = if (!featureData.isNullOrBlank()) {
+                stringResource(R.string.ui3_fp_scanned)
+              } else null
+            )
+          }
+        }
+      }
+
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter
+      ) {
+        if (wide) {
+          Row(
+            modifier = Modifier
+              .widthIn(max = 1040.dp)
+              .fillMaxWidth()
+              .padding(
+                horizontal = WsTheme.spacing.screenHorizontal,
+                vertical = WsTheme.spacing.md
+              ),
+            horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.lg),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            scanner(Modifier.weight(1f))
+            details(Modifier.weight(1f))
+          }
+        } else {
+          Column(
+            modifier = Modifier
+              .widthIn(max = 640.dp)
+              .fillMaxWidth()
+              .padding(
+                horizontal = WsTheme.spacing.screenHorizontal,
+                vertical = WsTheme.spacing.md
+              ),
+            verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.lg)
+          ) {
+            scanner(Modifier)
+            details(Modifier)
+          }
         }
       }
     }

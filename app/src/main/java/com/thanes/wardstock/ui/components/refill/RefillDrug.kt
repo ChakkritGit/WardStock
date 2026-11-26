@@ -1,25 +1,18 @@
 package com.thanes.wardstock.ui.components.refill
 
 import android.content.Context
-import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,25 +24,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.GroupViewModel
 import com.thanes.wardstock.data.viewModel.RefillViewModel
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.components.utils.GradientButton
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
+import com.thanes.wardstock.ui.designsystem.components.WsAnimatedCounter
+import com.thanes.wardstock.ui.designsystem.components.WsAvatar
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsQuantityStepper
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Time the result message stays visible before returning to the list. */
+private const val ResultVisibleMillis = 900L
 
 @Composable
 fun RefillDrug(
@@ -60,11 +59,14 @@ fun RefillDrug(
 
 ) {
   val scope = rememberCoroutineScope()
+  val messenger = rememberWsMessenger()
   var canClick by remember { mutableStateOf(true) }
   var isLoading by remember { mutableStateOf(false) }
+  var submitted by remember { mutableStateOf(false) }
   var quality by remember { mutableIntStateOf(1) }
   val item = refillSharedViewModel.selectedDrug
   var errorMessage by remember { mutableStateOf("") }
+  var messageIsSuccess by remember { mutableStateOf(false) }
   val somethingWrongMessage = stringResource(R.string.something_wrong)
   val successSubmit = stringResource(R.string.successfully)
 
@@ -73,7 +75,9 @@ fun RefillDrug(
 
     scope.launch {
       if (item?.inventoryId == null) {
+        messageIsSuccess = false
         errorMessage = somethingWrongMessage
+        isLoading = false
         return@launch
       }
 
@@ -81,16 +85,22 @@ fun RefillDrug(
         val response = ApiRepository.refillDrug(item.inventoryId, quality)
 
         if (response.isSuccessful) {
+          messageIsSuccess = true
           errorMessage = successSubmit
         } else {
+          messageIsSuccess = false
           errorMessage = response.errorMessage()
         }
       } catch (e: Exception) {
+        messageIsSuccess = false
         errorMessage = parseExceptionMessage(e)
       } finally {
+        submitted = true
         isLoading = false
         refillSharedViewModel.fetchRefill()
         groupSharedViewModel.fetchGroup()
+        // The message belongs to this screen, so give it a moment before leaving.
+        delay(ResultVisibleMillis)
         navController.popBackStack()
       }
     }
@@ -102,109 +112,111 @@ fun RefillDrug(
 
   LaunchedEffect(errorMessage) {
     if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
+      if (messageIsSuccess) messenger.success(errorMessage) else messenger.error(errorMessage)
       errorMessage = ""
     }
   }
 
-  Scaffold(
+  val minQty = item?.inventoryMin ?: 0
+  val maxQty = item?.inventoryMAX ?: 15
+
+  WsScaffold(
+    messenger = messenger,
     topBar = {
-      AppBar(
+      WsTopBar(
         title = "${item?.drugName ?: stringResource(R.string.no_drug_name)} | ${stringResource(R.string.drug_inventory_no)}: ${item?.inventoryPosition ?: "—"}",
         onBack = {
-          if (canClick && !isLoading) {
+          if (canClick && !isLoading && !submitted) {
             canClick = false
             navController.popBackStack()
           }
-        })
-    }, containerColor = Colors.BlueGrey100
-  ) { innerPadding ->
-    Box(modifier = Modifier.padding(innerPadding)) {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(32.dp),
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(12.dp)
-          .verticalScroll(rememberScrollState())
-      ) {
-        Text(stringResource(R.string.quantity), fontSize = 28.sp, fontWeight = FontWeight.Medium)
-        Row(
-          horizontalArrangement = Arrangement.Center,
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth()
-        ) {
-          GradientButton(
-            onClick = {
-              if (quality > (item?.inventoryMin ?: 0)) {
-                quality -= 1
-              }
-            }, shape = RoundedCornerShape(RoundRadius.Medium), gradient = Brush.verticalGradient(
-              colors = listOf(
-                Colors.BlueGrey80, Colors.BlueGrey80
-              ),
-            ), contentPadding = PaddingValues(8.dp), modifier = Modifier
-              .width(64.dp)
-              .height(64.dp)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.remove_24px),
-              contentDescription = "Remove",
-              tint = Colors.BlueGrey40,
-              modifier = Modifier.size(32.dp)
-            )
-          }
-
-          Spacer(modifier = Modifier.width(48.dp))
-
-          Text(quality.toString(), fontSize = 42.sp, fontWeight = FontWeight.Medium)
-
-          Spacer(modifier = Modifier.width(48.dp))
-
-          GradientButton(
-            onClick = {
-              if (quality < (item?.inventoryMAX ?: 15)) {
-                quality += 1
-              }
-            }, shape = RoundedCornerShape(RoundRadius.Medium), gradient = Brush.verticalGradient(
-              colors = listOf(
-                Colors.BlueGrey80, Colors.BlueGrey80
-              ),
-            ), contentPadding = PaddingValues(8.dp), modifier = Modifier
-              .width(64.dp)
-              .height(64.dp)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.add_24px),
-              contentDescription = "Add",
-              tint = Colors.BlueGrey40,
-              modifier = Modifier.size(32.dp)
-            )
-          }
         }
-
-        GradientButton(
+      )
+    },
+    bottomBar = {
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(MaterialTheme.colorScheme.surface)
+          .padding(
+            horizontal = WsTheme.spacing.screenHorizontal,
+            vertical = WsTheme.spacing.sm
+          )
+      ) {
+        WsButton(
+          text = stringResource(R.string.add),
           onClick = {
-            if (isLoading) return@GradientButton
+            if (isLoading) return@WsButton
             handleSubmit()
           },
-          shape = RoundedCornerShape(RoundRadius.Medium),
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp),
-          enabled = !isLoading
+          size = WsButtonSize.Large,
+          fullWidth = true,
+          loading = isLoading,
+          enabled = !submitted
+        )
+      }
+    }
+  ) { innerPadding ->
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(innerPadding)
+        .verticalScroll(rememberScrollState())
+        .padding(
+          horizontal = WsTheme.spacing.screenHorizontal,
+          vertical = WsTheme.spacing.screenVertical
+        ),
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+    ) {
+      WsCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
         ) {
-          if (isLoading) {
-            CircularProgressIndicator(
-              color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(24.dp)
-            )
-          } else {
+          WsAvatar(text = item?.inventoryPosition?.toString(), tone = WsTone.Info, size = WsTheme.spacing.xxl)
+          Column(modifier = Modifier.weight(1f)) {
             Text(
-              stringResource(R.string.add),
-              fontSize = 18.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = Colors.BlueGrey100
+              text = stringResource(R.string.ui4_refill_current),
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+              text = stringResource(R.string.ui4_refill_range, minQty, maxQty),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
             )
           }
+          WsAnimatedCounter(
+            count = item?.inventoryQty ?: 0,
+            style = WsTheme.typography.numeralMedium,
+            color = WsTheme.colors.brand
+          )
+        }
+      }
+
+      WsCard(
+        modifier = Modifier.fillMaxWidth(),
+        raised = true,
+        contentPadding = PaddingValues(WsTheme.spacing.lg)
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+        ) {
+          Text(
+            text = stringResource(R.string.quantity),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+          )
+          WsQuantityStepper(
+            value = quality,
+            onValueChange = { quality = it },
+            min = minQty,
+            max = maxQty,
+            enabled = !isLoading && !submitted
+          )
         }
       }
     }

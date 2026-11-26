@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ui1_stage_lock">ล็อกชั้นวาง</string>
+  <string name="ui1_stage_door">เปิดประตู</string>
+  <string name="ui1_stage_lift">เลื่อนลิฟต์</string>
+  <string name="ui1_stage_dispense">จ่ายยา</string>
+  <string name="ui1_stage_return">คืนลิฟต์</string>
+  <string name="ui1_stage_close">ปิดประตู</string>
+  <string name="ui1_stage_done">เสร็จสิ้น</string>
+
+  <string name="ui1_simulator">SIMULATOR</string>
+  <string name="ui1_dispense_action">จ่ายยา</string>
+  <string name="ui1_dispense_failed_title">จ่ายยาไม่สำเร็จ</string>
+  <string name="ui1_dispense_failed_slot">จ่ายยาจากช่อง %1$d ไม่สำเร็จ กรุณาตรวจสอบเครื่อง</string>
+  <string name="ui1_dispense_failed_order">เครื่องจ่ายยาไม่สำเร็จตามคำสั่งนี้ กรุณาตรวจสอบเครื่อง</string>
+  <string name="ui1_dispense_complete">จ่ายยาครบแล้ว</string>
+  <string name="ui1_dispense_incomplete">จ่ายยาไม่ครบ ของในสต็อกไม่พอ</string>
+  <string name="ui1_dispense_cancelled">ยกเลิกกระบวนการจ่ายยา</string>
+
+  <string name="ui1_continue_title">ดำเนินการต่อ</string>
+  <string name="ui1_continue_body">กรุณาหยิบยาออกจากช่องก่อนหน้า แล้วกดยืนยันเพื่อจ่ายต่อ</string>
+  <string name="ui1_continue_confirm">ยืนยัน (หยิบยาแล้ว)</string>
+  <string name="ui1_continue_cancel">ยกเลิกทั้งหมด</string>
+
+  <string name="ui1_auth_title">ยืนยันตัวตน</string>
+  <string name="ui1_auth_body">ยานี้ต้องได้รับการอนุมัติจากผู้ใช้ที่มีสิทธิ์สูงกว่า</string>
+  <string name="ui1_auth_username">ชื่อผู้ใช้</string>
+  <string name="ui1_auth_password">รหัสผ่าน</string>
+  <string name="ui1_auth_allow">อนุญาต</string>
+  <string name="ui1_auth_close">ปิด</string>
+  <string name="ui1_auth_error">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</string>
+
+  <string name="ui1_label_order_no">เลขที่ใบสั่ง</string>
+  <string name="ui1_label_hn">HN</string>
+  <string name="ui1_label_ward">หอผู้ป่วย</string>
+  <string name="ui1_label_priority">ความเร่งด่วน</string>
+  <string name="ui1_status_waiting">รอจัด</string>
+  <string name="ui1_status_dispensing">กำลังจัด</string>
+  <string name="ui1_status_done">จัดเสร็จแล้ว</string>
+  <string name="ui1_status_error">ผิดพลาด</string>
+  <string name="ui1_min_max">ต่ำสุด %1$d | สูงสุด %2$d | ช่อง %3$s</string>
+  <string name="ui1_scan_hint">ใช้เครื่องสแกนบาร์โค้ดเพื่อเริ่มรายการใหม่</string>
+  <string name="ui1_no_connection_hint">ตรวจสอบสายเครือข่ายหรือ Wi-Fi แล้วลองอีกครั้ง</string>
+</resources>

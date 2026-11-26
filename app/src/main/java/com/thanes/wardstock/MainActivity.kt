@@ -10,10 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -23,8 +22,6 @@ import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
 import com.thanes.wardstock.navigation.AppNavigation
 import com.thanes.wardstock.ui.components.dispense.AuthDialogHost
 import com.thanes.wardstock.ui.components.system.HideSystemControll
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
 import com.thanes.wardstock.ui.theme.WardStockTheme
 import java.util.Locale
 
@@ -50,9 +47,8 @@ class MainActivity : ComponentActivity() {
 
           Surface(
             modifier = Modifier
-              .fillMaxSize()
-              .background(Colors.black),
-            shape = RoundedCornerShape(RoundRadius.Medium)
+              .fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
           ) {
             Scaffold(
               modifier = Modifier.fillMaxSize()

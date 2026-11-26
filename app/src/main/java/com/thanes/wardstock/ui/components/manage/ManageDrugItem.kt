@@ -1,234 +1,159 @@
 package com.thanes.wardstock.ui.components.manage
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.request.error
-import coil3.request.fallback
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.DrugModel
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
+import com.thanes.wardstock.ui.designsystem.WsPreviewSurface
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsStatusBadge
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.ImageUrl
-import kotlinx.coroutines.delay
 
+/**
+ * Fixed-size rounded picture of a drug. The placeholder icon sits under the image so it shows
+ * while loading and when the image is missing or fails.
+ */
 @Composable
-fun AnimatedDrugItem(
-  index: Int,
-  item: DrugModel,
-  filteredList: List<DrugModel>,
-  onClick: () -> Unit
+internal fun StockThumbnail(
+  picture: String,
+  contentDescription: String?,
+  modifier: Modifier = Modifier,
 ) {
-  var visible by remember { mutableStateOf(false) }
-
-  val animatedScale by animateFloatAsState(
-    targetValue = if (visible) 1f else 0.85f,
-    animationSpec = tween(
-      durationMillis = 300,
-      easing = FastOutSlowInEasing
-    ),
-    label = "scale"
-  )
-
-  val animatedAlpha by animateFloatAsState(
-    targetValue = if (visible) 1f else 0f,
-    animationSpec = tween(
-      durationMillis = 250,
-      easing = LinearOutSlowInEasing
-    ),
-    label = "alpha"
-  )
-
-  val animatedOffsetY by animateIntAsState(
-    targetValue = if (visible) 0 else 100,
-    animationSpec = tween(
-      durationMillis = 250,
-      easing = FastOutSlowInEasing
-    ),
-    label = "offsetY"
-  )
-
-  LaunchedEffect(Unit) {
-    delay(index * 80L)
-    visible = true
+  val context = LocalContext.current
+  val request = remember(picture) {
+    if (picture.isEmpty()) null
+    else ImageRequest.Builder(context)
+      .data(ImageUrl + picture)
+      .crossfade(true)
+      .build()
   }
 
   Box(
-    modifier = Modifier
-      .graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
-        alpha = animatedAlpha
-        translationY = animatedOffsetY.toFloat()
-      }
-      .clickable { onClick() },
+    modifier = modifier
+      .size(72.dp)
+      .clip(WsTheme.shapes.small)
+      .background(MaterialTheme.colorScheme.surfaceVariant),
+    contentAlignment = Alignment.Center
   ) {
-    DrugItemCard(index, item, filteredList)
+    Icon(
+      imageVector = ImageVector.vectorResource(R.drawable.medication_24px),
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(WsTheme.spacing.iconLg)
+    )
+    if (request != null) {
+      AsyncImage(
+        model = request,
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize()
+      )
+    }
   }
 }
 
+/** Card for one drug: picture, name, code and unit, priority and status badges. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DrugItemCard(index: Int, item: DrugModel, filteredList: List<DrugModel>) {
-  Column(
-    modifier = Modifier.background(color = Colors.BlueGrey120)
-  ) {
-    if (index == 0) {
-      HorizontalDivider(color = Colors.BlueGrey80)
+fun DrugListItem(
+  item: DrugModel,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val priorityTone = when (item.drugPriority) {
+    1 -> WsTone.Neutral
+    2 -> WsTone.Warning
+    else -> WsTone.Danger
+  }
+  val priorityLabel = stringResource(
+    when (item.drugPriority) {
+      1 -> R.string.normal_drug
+      2 -> R.string.Had_drug
+      else -> R.string.Narcotic_drug
     }
+  )
 
-    val drugLabel = when (item.drugPriority) {
-      1 -> stringResource((R.string.normal_drug))
-      2 -> stringResource(R.string.Had_drug)
-      else -> stringResource(R.string.Narcotic_drug)
-    }
-
-    val drugPriorityColor = when (item.drugPriority) {
-      1 -> Color(0xFF78909C)
-      2 -> Color(0xFFFF9800)
-      else -> Color(0xFFE91E63)
-    }
-
+  WsCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
     Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween
+      horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(24.dp)
+      StockThumbnail(picture = item.picture, contentDescription = item.drugName)
+
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)
       ) {
-        Box(
-          modifier = Modifier
-            .size(72.dp)
-            .clip(RoundedCornerShape(RoundRadius.Medium))
+        Text(
+          text = item.drugName,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+        Text(
+          text = "${item.drugCode}  |  ${item.unit}",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs),
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)
         ) {
-          if (item.picture.isNotEmpty()) {
-            Box(
-              modifier = Modifier
-                .matchParentSize()
-                .background(Colors.BlueGrey40)
-
-            ) {
-              AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                  .data(ImageUrl + item.picture)
-                  .crossfade(true)
-                  .error(R.drawable.face_24px)
-                  .fallback(R.drawable.face_24px)
-                  .build(),
-                contentDescription = item.drugName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-              )
-            }
-          } else {
-            Box(
-              modifier = Modifier
-                .matchParentSize()
-                .background(Colors.BlueGrey40),
-              contentAlignment = Alignment.Center
-            ) {
-              Icon(
-                painter = painterResource(R.drawable.face_24px),
-                contentDescription = "Drug Image",
-                tint = Colors.BlueGrey80,
-                modifier = Modifier
-                  .size(48.dp)
-              )
-            }
-          }
-        }
-
-        Column(
-          verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-          Text(
-            item.drugName,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(450.dp)
-          )
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-              item.unit,
-              fontSize = 18.sp,
-              fontWeight = FontWeight.Medium,
-              color = Colors.BlueGrey40,
-            )
-            Text(
-              "|",
-              fontSize = 18.sp,
-              fontWeight = FontWeight.Medium,
-              color = Colors.BlueGrey40,
-            )
-            Text(
-              drugLabel,
-              fontSize = 14.sp,
-              color = Color.White,
-              modifier = Modifier
-                .background(drugPriorityColor, RoundedCornerShape(RoundRadius.Small))
-                .padding(horizontal = 8.dp, vertical = 1.5.dp),
-            )
+          WsStatusBadge(text = priorityLabel, tone = priorityTone)
+          if (!item.status) {
+            WsStatusBadge(text = stringResource(R.string.active_false), tone = WsTone.Neutral)
           }
         }
       }
 
-      Icon(
-        painter = painterResource(R.drawable.chevron_right_24px),
-        contentDescription = "Details",
-        tint = Colors.BlueGrey40,
-        modifier = Modifier
-          .padding(start = 8.dp)
-          .align(Alignment.CenterVertically)
-          .size(36.dp)
-      )
+      StockRowChevron()
     }
+  }
+}
 
-    if (index == filteredList.lastIndex) {
-      HorizontalDivider(color = Colors.BlueGrey80)
-    } else {
-      HorizontalDivider(color = Colors.BlueGrey80, modifier = Modifier.padding(start = 110.dp))
-    }
+@Preview(showBackground = true, widthDp = 640)
+@Composable
+private fun DrugListItemPreview() {
+  WsPreviewSurface {
+    DrugListItem(
+      item = DrugModel(
+        id = "1", drugCode = "PCM500", drugName = "พาราเซตามอล 500 มก.", unit = "เม็ด",
+        drugLot = "01-01-2026", drugExpire = "", drugPriority = 2, weight = 10, status = true,
+        picture = "", comment = null, createdAt = "", updatedAt = ""
+      ),
+      onClick = {}
+    )
   }
 }

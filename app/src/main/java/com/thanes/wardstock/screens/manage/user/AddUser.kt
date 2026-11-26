@@ -1,10 +1,6 @@
 package com.thanes.wardstock.screens.manage.user
 
-import android.widget.Toast
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,12 +14,12 @@ import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
 import com.thanes.wardstock.data.viewModel.UserViewModel
 import com.thanes.wardstock.services.upload.uriToMultipartBodyPart
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
 import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddUser(
   navController: NavHostController,
@@ -33,20 +29,13 @@ fun AddUser(
   val context = LocalContext.current
   var canClick by remember { mutableStateOf(true) }
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
+  val messenger = rememberWsMessenger()
   val successMessage = stringResource(R.string.successfully)
   val completeFieldMessage = stringResource(R.string.complete_field)
 
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
-
-  Scaffold(
+  WsScaffold(
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.add_user),
         onBack = {
           if (canClick) {
@@ -56,13 +45,14 @@ fun AddUser(
         }
       )
     },
-    containerColor = Colors.BlueGrey100
+    messenger = messenger
   ) { innerPadding ->
     UserFormScreen(
       context = context,
       navController = null,
       userSharedViewModel = null,
       fingerVeinViewModel = fingerVeinViewModel,
+      messenger = messenger,
       innerPadding = innerPadding,
       isLoading = isLoading,
       showPasswordField = true,
@@ -76,7 +66,7 @@ fun AddUser(
                 && uri != null
 
         if (!isValid) {
-          errorMessage = completeFieldMessage
+          messenger.error(completeFieldMessage)
           isLoading = false
           return@UserFormScreen false
         }
@@ -86,7 +76,7 @@ fun AddUser(
 
           val imagePart = uriToMultipartBodyPart(context, uri)
           if (imagePart == null) {
-            errorMessage = completeFieldMessage
+            messenger.error(completeFieldMessage)
             return@UserFormScreen false
           }
 
@@ -99,18 +89,18 @@ fun AddUser(
           )
 
           return@UserFormScreen if (response.isSuccessful) {
-            errorMessage = successMessage
+            ManageFlash.post(successMessage)
             userSharedViewModel.fetchUser()
             fingerVeinViewModel.reloadAllBiometrics()
             navController.popBackStack()
             true
           } else {
             val message = response.errorMessage()
-            errorMessage = message
+            messenger.error(message)
             false
           }
         } catch (e: Exception) {
-          errorMessage = parseExceptionMessage(e)
+          messenger.error(parseExceptionMessage(e))
           false
         } finally {
           isLoading = false

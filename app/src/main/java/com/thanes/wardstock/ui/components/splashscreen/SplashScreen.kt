@@ -2,20 +2,16 @@ package com.thanes.wardstock.ui.components.splashscreen
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,71 +23,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.thanes.wardstock.R
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.ui.theme.WsTheme
 import kotlinx.coroutines.delay
+
+private enum class SplashPhase { Initial, Expanding, Fading }
 
 @Composable
 fun SplashScreen(
   onAnimationComplete: () -> Unit
 ) {
-  var animationPhase by remember { mutableStateOf("initial") }
+  val motion = WsTheme.motion
+  var phase by remember { mutableStateOf(SplashPhase.Initial) }
 
   val slowToFast = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 
   val logoScale by animateFloatAsState(
-    targetValue = when (animationPhase) {
-      "initial" -> 1f
-      "expanding", "fading" -> 500f
-      else -> 1f
-    },
-    animationSpec = tween(
+    targetValue = if (phase == SplashPhase.Initial) 1f else 500f,
+    animationSpec = motion.tween(
       durationMillis = 500,
-      easing = if (animationPhase == "expanding") slowToFast else CubicBezierEasing(
-        0.33f,
-        0f,
-        0.67f,
-        1f
-      )
+      easing = if (phase == SplashPhase.Expanding) slowToFast else motion.emphasized
     ),
     label = "logoScale"
   )
 
   val logoAlpha by animateFloatAsState(
-    targetValue = when (animationPhase) {
-      "fading" -> 0f
-      else -> 1f
-    },
-    animationSpec = tween(
-      durationMillis = 50,
-      easing = slowToFast
-    ),
+    targetValue = if (phase == SplashPhase.Fading) 0f else 1f,
+    animationSpec = motion.tween(durationMillis = 50, easing = slowToFast),
     label = "logoAlpha"
   )
 
   val textAlpha by animateFloatAsState(
-    targetValue = when (animationPhase) {
-      "expanding", "fading" -> 0f
-      else -> 1f
-    },
-    animationSpec = tween(
-      durationMillis = 500,
-      easing = slowToFast
-    ),
+    targetValue = if (phase == SplashPhase.Initial) 1f else 0f,
+    animationSpec = motion.tween(durationMillis = 500, easing = slowToFast),
     label = "textAlpha"
   )
 
   LaunchedEffect(Unit) {
     delay(300)
-    animationPhase = "expanding"
+    phase = SplashPhase.Expanding
 
     delay(400)
-    animationPhase = "fading"
+    phase = SplashPhase.Fading
 
     delay(80)
     onAnimationComplete()
@@ -100,7 +75,7 @@ fun SplashScreen(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(Colors.BlueGrey100),
+      .background(MaterialTheme.colorScheme.background),
     contentAlignment = Alignment.Center
   ) {
     Box(
@@ -109,21 +84,17 @@ fun SplashScreen(
         .alpha(logoAlpha),
       contentAlignment = Alignment.Center
     ) {
-      Card(
-        modifier = Modifier.size(64.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(Colors.BluePrimary),
-        elevation = CardDefaults.cardElevation(8.dp)
+      Surface(
+        modifier = Modifier.size(72.dp),
+        shape = WsTheme.shapes.card,
+        color = WsTheme.colors.brand,
+        shadowElevation = WsTheme.elevation.raised
       ) {
-        Box(
-          modifier = Modifier.fillMaxSize(),
-          contentAlignment = Alignment.Center
-        ) {
+        Box(contentAlignment = Alignment.Center) {
           Text(
             text = "W",
-            color = Color.White,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold
+            color = WsTheme.colors.onBrand,
+            style = MaterialTheme.typography.displaySmall
           )
         }
       }
@@ -132,26 +103,23 @@ fun SplashScreen(
     Column(
       modifier = Modifier
         .alpha(textAlpha)
-        .offset(y = 100.dp),
+        .offset(y = 112.dp),
       horizontalAlignment = Alignment.CenterHorizontally
     ) {
       Text(
         text = stringResource(R.string.app_name),
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Bold,
-        color = Colors.BlueSecondary
+        style = MaterialTheme.typography.headlineSmall,
+        color = WsTheme.colors.brand
       )
-
-      Spacer(modifier = Modifier.height(8.dp))
-
       Text(
         text = stringResource(R.string.app_description_login),
-        fontSize = 14.sp,
-        color = Colors.BlueGrey40
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = WsTheme.spacing.xs)
       )
     }
 
-    if (animationPhase == "initial") {
+    if (phase == SplashPhase.Initial) {
       Column(
         modifier = Modifier
           .align(Alignment.BottomCenter)
@@ -159,17 +127,15 @@ fun SplashScreen(
         horizontalAlignment = Alignment.CenterHorizontally
       ) {
         CircularProgressIndicator(
-          modifier = Modifier.size(32.dp),
-          color = Colors.BluePrimary,
+          modifier = Modifier.size(WsTheme.spacing.iconLg),
+          color = WsTheme.colors.action,
           strokeWidth = 3.dp
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         Text(
           text = "${stringResource(R.string.is_Loading)}...",
-          fontSize = 12.sp,
-          color = Colors.BlueGrey40
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = WsTheme.spacing.md)
         )
       }
     }

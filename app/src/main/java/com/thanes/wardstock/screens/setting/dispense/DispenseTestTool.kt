@@ -1,56 +1,46 @@
 package com.thanes.wardstock.screens.setting.dispense
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.os.Build
 import android.util.Log
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,114 +49,167 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import com.thanes.wardstock.App
 import com.thanes.wardstock.R
 import com.thanes.wardstock.navigation.LiftTabs
 import com.thanes.wardstock.navigation.Routes
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.components.dialog.AlertDialogCustom
+import com.thanes.wardstock.screens.setting.SettingsNavRow
+import com.thanes.wardstock.services.machine.Dispense
+import com.thanes.wardstock.services.machine.DispenseStep
+import com.thanes.wardstock.services.machine.MachineProtocol
 import com.thanes.wardstock.ui.components.system.HideSystemControll
-import com.thanes.wardstock.ui.components.utils.GradientButton
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsButtonVariant
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsDialog
+import com.thanes.wardstock.ui.designsystem.components.WsDialogAction
+import com.thanes.wardstock.ui.designsystem.components.WsErrorState
+import com.thanes.wardstock.ui.designsystem.components.WsQuantityStepper
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsSegmentedTabs
+import com.thanes.wardstock.ui.designsystem.components.WsStatusBadge
+import com.thanes.wardstock.ui.designsystem.components.WsTextField
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.pressScale
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+/** Settings entry that opens the dispense test tool (SUPER users only, see SettingScreen). */
 @Composable
 fun DispenseTestToolList(navController: NavHostController) {
-  Box(
-    modifier = Modifier
-      .clickable(onClick = {
-    navController.navigate(Routes.DispenseTestTool.route)
-  })) {
-    Row(
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 12.dp)
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 10.dp)
-      ) {
-        Surface(
-          shape = RoundedCornerShape(RoundRadius.Large),
-          color = Colors.BlueGrey80.copy(alpha = 0.7f),
-          modifier = Modifier
-            .size(42.dp)
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.handyman_24px),
-            contentDescription = "NextOpen",
-            tint = Colors.BluePrimary,
-            modifier = Modifier
-              .size(14.dp)
-              .padding(8.dp)
-          )
-        }
-        Spacer(modifier = Modifier.width(20.dp))
-        Text(
-          stringResource(R.string.dispense_test_tool),
-          fontSize = 24.sp,
-          fontWeight = FontWeight.Medium,
-        )
-      }
-      Box(
-        modifier = Modifier
-          .wrapContentSize(Alignment.TopEnd)
-          .padding(end = 16.dp)
-      ) {
-        Surface(
-          modifier = Modifier
-            .clip(RoundedCornerShape(RoundRadius.Large)),
-          color = Colors.BlueGrey80.copy(alpha = 0.5f)
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.chevron_right_24px),
-            contentDescription = "NextOpen",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(36.dp)
-          )
-        }
-      }
-    }
+  SettingsNavRow(
+    title = stringResource(R.string.dispense_test_tool),
+    iconRes = R.drawable.handyman_24px,
+    onClick = { navController.navigate(Routes.DispenseTestTool.route) }
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Command log
+// ---------------------------------------------------------------------------------------------
+
+private enum class EntryKind { Sent, Ok, Error }
+
+@Stable
+private class ConsoleEntry(
+  val id: Long,
+  val time: String,
+  val channel: String,
+  val text: String,
+  val kind: EntryKind
+)
+
+/** UI-only record of what the technician sent and what came back. Mutated on the main thread. */
+@Stable
+private class ConsoleLog {
+  val entries = mutableStateListOf<ConsoleEntry>()
+  private var nextId = 0L
+  private val formatter = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+  fun add(channel: String, text: String, kind: EntryKind) {
+    entries.add(ConsoleEntry(nextId++, formatter.format(Date()), channel, text, kind))
+    if (entries.size > MAX_ENTRIES) entries.removeAt(0)
+  }
+
+  fun clear() = entries.clear()
+
+  private companion object {
+    const val MAX_ENTRIES = 200
   }
 }
+
+private fun describeResult(result: Any?): Pair<String, EntryKind> = when (result) {
+  null -> "no reply" to EntryKind.Error
+  is Boolean -> if (result) "ok" to EntryKind.Ok else "failed" to EntryKind.Error
+  is ByteArray -> {
+    val hex = result.take(24).joinToString(" ") { "%02X".format(it) }
+    val suffix = if (result.size > 24) " ..." else ""
+    "reply ${result.size} bytes: $hex$suffix" to EntryKind.Ok
+  }
+
+  is Map<*, *> -> result.entries.joinToString(", ") { "${it.key}=${it.value}" } to EntryKind.Ok
+  else -> result.toString() to EntryKind.Ok
+}
+
+private suspend fun sendStty2(app: App, log: ConsoleLog, command: String) {
+  if (command.isEmpty()) return
+  log.add(CHANNEL_S2, command, EntryKind.Sent)
+
+  app.dispenseService?.let { dispenseService ->
+    val continueReturn = withContext(Dispatchers.IO) {
+      try {
+        dispenseService.sendTestModuleStty2(command)
+      } catch (e: Exception) {
+        Log.e("Dispense", "Error during dispensing: ${e.message}")
+        false
+      }
+    }
+    Log.d("Dispense", "continue: $continueReturn")
+    val (text, kind) = describeResult(continueReturn)
+    log.add(CHANNEL_S2, text, kind)
+  } ?: run {
+    Log.e("Dispense", "Dispense service is not available")
+    log.add(CHANNEL_S2, "service unavailable", EntryKind.Error)
+  }
+}
+
+private suspend fun sendStty1(app: App, log: ConsoleLog, position: Int) {
+  log.add(CHANNEL_S1, "spring test slot $position", EntryKind.Sent)
+
+  app.dispenseService?.let { dispenseService ->
+    val continueReturn = withContext(Dispatchers.IO) {
+      try {
+        dispenseService.sendTestModuleStty1(position)
+      } catch (e: Exception) {
+        Log.e("Dispense", "Error during dispensing: ${e.message}")
+        false
+      }
+    }
+    Log.d("Dispense", "continue: $continueReturn")
+    val (text, kind) = describeResult(continueReturn)
+    log.add(CHANNEL_S1, text, kind)
+  } ?: run {
+    Log.e("Dispense", "Dispense service is not available")
+    log.add(CHANNEL_S1, "service unavailable", EntryKind.Error)
+  }
+}
+
+private const val CHANNEL_S1 = "S1"
+private const val CHANNEL_S2 = "S2"
+
+// ---------------------------------------------------------------------------------------------
+// Screen
+// ---------------------------------------------------------------------------------------------
 
 /** Shown only when the dispense service runs against the debug simulator, not a real machine. */
 @Composable
 private fun SimulatorBanner() {
   Text(
     text = "SIMULATOR — ไม่ได้ต่อเครื่องจริง",
-    color = Color.White,
-    fontSize = 18.sp,
-    fontWeight = FontWeight.Bold,
+    color = WsTheme.colors.onDanger,
+    style = MaterialTheme.typography.titleSmall,
     textAlign = TextAlign.Center,
     modifier = Modifier
       .fillMaxWidth()
-      .background(Color(0xFFD32F2F))
-      .padding(vertical = 8.dp)
+      .background(WsTheme.colors.danger)
+      .padding(vertical = WsTheme.spacing.xs)
   )
 }
 
@@ -174,11 +217,12 @@ private fun SimulatorBanner() {
 fun DispenseTestTool(navController: NavHostController, context: Context) {
   val app = context.applicationContext as App
   var canClick by remember { mutableStateOf(true) }
+  val log = remember { ConsoleLog() }
 
-  Scaffold(
+  WsScaffold(
     topBar = {
       Column {
-        AppBar(
+        WsTopBar(
           title = stringResource(R.string.dispense_test_tool),
           onBack = {
             if (canClick) {
@@ -189,86 +233,18 @@ fun DispenseTestTool(navController: NavHostController, context: Context) {
         )
         if (app.isSimulatedMachine) SimulatorBanner()
       }
-    },
-    containerColor = Colors.BlueGrey100
+    }
   ) { innerPadding ->
     Box(modifier = Modifier.padding(innerPadding)) {
-      app.dispenseService?.let { dispenseService ->
+      val dispenseService = app.dispenseService
+      if (dispenseService != null) {
         if (dispenseService.getConnectPort()) {
-          Column(
-            modifier = Modifier
-              .padding(10.dp)
-          ) {
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.Top
-            ) {
-              CardLift(app)
-              Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-              ) {
-                Row(
-                  horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                  Racks(app)
-                  Door(app)
-                }
-                Spring(app)
-              }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-              HorizontalDivider(
-                modifier = Modifier.weight(1f),
-                color = Colors.BlueGrey80
-              )
-              Text(
-                stringResource(R.string.dispense_test_tool_position),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = Colors.BlueGrey40
-              )
-              HorizontalDivider(
-                modifier = Modifier.weight(1f),
-                color = Colors.BlueGrey80
-              )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            SlotGridWithBottomSheet(app, context)
-          }
+          Console(app, dispenseService, context, log)
         } else {
-          Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-          ) {
-            Text(
-              text = "Serial port not ready!",
-              fontSize = 22.sp,
-              fontWeight = FontWeight.Medium,
-              color = Colors.BlueGrey40,
-              textAlign = TextAlign.Center,
-              modifier = Modifier.padding(16.dp)
-            )
-          }
+          WsErrorState(title = "Serial port not ready!")
         }
-      } ?: run {
-        Box(
-          modifier = Modifier.fillMaxSize(),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = "Serial port not ready!\n(Service unavailable)",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Medium,
-            color = Colors.BlueGrey40,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(16.dp)
-          )
-        }
+      } else {
+        WsErrorState(title = "Serial port not ready!", message = "(Service unavailable)")
         Log.e("Dispense", "Dispense service is not available")
       }
     }
@@ -276,779 +252,131 @@ fun DispenseTestTool(navController: NavHostController, context: Context) {
 }
 
 @Composable
-fun Racks(app: App) {
-  val scope = rememberCoroutineScope()
+private fun Console(app: App, service: Dispense, context: Context, log: ConsoleLog) {
+  val spacing = WsTheme.spacing
 
-  fun sendCommand(command: String) {
-    if (command.isEmpty()) return
-
-    scope.launch {
-      app.dispenseService?.let { dispenseService ->
-
-        val continueReturn = withContext(Dispatchers.IO) {
-          try {
-            dispenseService.sendTestModuleStty2(command)
-          } catch (e: Exception) {
-            Log.e("Dispense", "Error during dispensing: ${e.message}")
-            false
-          }
-        }
-        Log.d("Dispense", "continue: $continueReturn")
-      } ?: run {
-        Log.e("Dispense", "Dispense service is not available")
-      }
-    }
-  }
-
-  Column(
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    horizontalAlignment = Alignment.Start,
-    modifier = Modifier
-      .fillMaxWidth(.5f)
-      .border(
-        shape = RoundedCornerShape(RoundRadius.Large), width = 1.dp, color = Colors.BlueGrey80
-      )
-      .clip(RoundedCornerShape(RoundRadius.Large))
-      .background(Colors.BlueGrey120)
-      .padding(12.dp)
-  ) {
-    Text(
-      stringResource(R.string.test_rack),
-      fontSize = 16.sp,
-      fontWeight = FontWeight.Medium,
-      color = Colors.BlueGrey40,
-      modifier = Modifier.padding(start = 10.dp, top = 4.dp, end = 0.dp, bottom = 2.dp)
-    )
-    GradientButton(
-      onClick = { sendCommand("# 1 1 3 1 6") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        stringResource(R.string.Lock_rack),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 3 0 5") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-      gradient = Brush.verticalGradient(
-        colors = listOf(
-          Colors.BlueGrey80,
-          Colors.BlueGrey80
-        )
-      )
-    ) {
-      Text(
-        stringResource(R.string.unlock_rack),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BluePrimary
-      )
-    }
-  }
-}
-
-@Composable
-fun Door(app: App) {
-  val scope = rememberCoroutineScope()
-
-  fun sendCommand(command: String) {
-    if (command.isEmpty()) return
-
-    scope.launch {
-      app.dispenseService?.let { dispenseService ->
-
-        val continueReturn = withContext(Dispatchers.IO) {
-          try {
-            dispenseService.sendTestModuleStty2(command)
-          } catch (e: Exception) {
-            Log.e("Dispense", "Error during dispensing: ${e.message}")
-            false
-          }
-        }
-        Log.d("Dispense", "continue: $continueReturn")
-      } ?: run {
-        Log.e("Dispense", "Dispense service is not available")
-      }
-    }
-  }
-
-  Column(
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    horizontalAlignment = Alignment.Start,
-    modifier = Modifier
-      .fillMaxWidth()
-      .border(
-        shape = RoundedCornerShape(RoundRadius.Large), width = 1.dp, color = Colors.BlueGrey80
-      )
-      .clip(RoundedCornerShape(RoundRadius.Large))
-      .background(Colors.BlueGrey120)
-      .padding(12.dp)
-  ) {
-    Text(
-      stringResource(R.string.test_door),
-      fontSize = 16.sp,
-      fontWeight = FontWeight.Medium,
-      color = Colors.BlueGrey40,
-      modifier = Modifier.padding(start = 10.dp, top = 4.dp, end = 0.dp, bottom = 2.dp)
-    )
-    GradientButton(
-      onClick = { sendCommand("# 1 1 5 10 17") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        stringResource(R.string.door_open),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 6 10 18") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-      gradient = Brush.verticalGradient(
-        colors = listOf(
-          Colors.BlueGrey80,
-          Colors.BlueGrey80
-        )
-      )
-    ) {
-      Text(
-        stringResource(R.string.door_close),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BluePrimary
-      )
-    }
-  }
-}
-
-@Composable
-fun Spring(app: App) {
-  val scope = rememberCoroutineScope()
-  var isDispensing by remember { mutableStateOf(false) }
-  val numbers = (1..60).toList()
-
-  fun sendCommand(position: Int) {
-    if (isDispensing) return
-
-    scope.launch {
-      isDispensing = true
-
-      app.dispenseService?.let { dispenseService ->
-
-        val continueReturn = withContext(Dispatchers.IO) {
-          try {
-            dispenseService.sendTestModuleStty1(position)
-          } catch (e: Exception) {
-            Log.e("Dispense", "Error during dispensing: ${e.message}")
-            false
-          }
-        }
-        Log.d("Dispense", "continue: $continueReturn")
-      } ?: run {
-        Log.e("Dispense", "Dispense service is not available")
-      }
-
-      isDispensing = false
-    }
-  }
-
-  Column(
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    horizontalAlignment = Alignment.Start,
-    modifier = Modifier
-      .fillMaxWidth()
-      .border(
-        shape = RoundedCornerShape(RoundRadius.Large), width = 1.dp, color = Colors.BlueGrey80
-      )
-      .clip(RoundedCornerShape(RoundRadius.Large))
-      .background(Colors.BlueGrey120)
-      .padding(12.dp)
-  ) {
-    Text(
-      stringResource(R.string.test_spring),
-      fontSize = 16.sp,
-      fontWeight = FontWeight.Medium,
-      color = Colors.BlueGrey40,
-      modifier = Modifier.padding(start = 10.dp, top = 4.dp, end = 0.dp, bottom = 2.dp)
-    )
-    LazyVerticalGrid(
-      columns = GridCells.Fixed(10),
-      modifier = Modifier.fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-      items(numbers) { number ->
-        Card(
+  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    if (maxWidth >= 900.dp) {
+      Row(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(horizontal = spacing.md, vertical = spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md)
+      ) {
+        Column(
           modifier = Modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(RoundRadius.Medium))
-            .clickable { sendCommand(number) },
-          colors = CardDefaults.cardColors(
-            containerColor = Colors.BlueGrey80
-          ),
-          elevation = CardDefaults.cardElevation(1.2.dp)
+            .weight(1.5f)
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-          Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-          ) {
-            Text(
-              text = number.toString(),
-              fontFamily = ibmpiexsansthailooped,
-              color = Colors.BluePrimary,
-              fontWeight = FontWeight.Medium
-            )
-          }
+          StatusStrip(service)
+          VmcCard(app, context, log)
+          RackCard(app, log)
         }
+        LogPanel(log, Modifier.weight(1f).fillMaxHeight())
+      }
+    } else {
+      Column(
+        modifier = Modifier
+          .fillMaxSize()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = spacing.md, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
+      ) {
+        StatusStrip(service)
+        VmcCard(app, context, log)
+        RackCard(app, log)
+        LogPanel(log, Modifier.height(320.dp))
       }
     }
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardLift(app: App) {
-  val navController = rememberNavController()
-  val startDestination = LiftTabs.Static
-  var selectedDestination by rememberSaveable { mutableIntStateOf(startDestination.ordinal) }
+private fun StatusStrip(service: Dispense) {
+  val step by service.step.collectAsState()
+  val motion = WsTheme.motion
 
-  Column(
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    horizontalAlignment = Alignment.Start,
-    modifier = Modifier
-      .fillMaxWidth(.3f)
-      .border(
-        shape = RoundedCornerShape(RoundRadius.Large), width = 1.dp, color = Colors.BlueGrey80
-      )
-      .clip(RoundedCornerShape(RoundRadius.Large))
-      .background(Colors.BlueGrey120)
-      .padding(vertical = 8.dp)
-      .animateContentSize(
-        animationSpec = tween(
-          durationMillis = 300, easing = FastOutSlowInEasing
-        )
-      )
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
   ) {
+    WsStatusBadge(
+      text = stringResource(R.string.ui4_console_connected),
+      tone = WsTone.Success,
+      dot = true
+    )
     Text(
-      stringResource(R.string.test_lift),
-      fontSize = 16.sp,
-      fontWeight = FontWeight.Medium,
-      color = Colors.BlueGrey40,
-      modifier = Modifier.padding(start = 18.dp, top = 12.dp, end = 0.dp, bottom = 2.dp)
+      text = stringResource(R.string.ui4_console_step),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    PrimaryTabRow(
-      selectedTabIndex = selectedDestination,
-      containerColor = Colors.BlueGrey120,
-      divider = {
-        HorizontalDivider(color = Colors.BlueGrey80)
-      }
-    ) {
-      LiftTabs.Companion.entries.forEachIndexed { index, destination ->
-        Tab(
-          selected = selectedDestination == index,
-          onClick = {
-            navController.navigate(route = destination.route)
-            selectedDestination = index
-          },
-          text = {
-            Text(
-              text = stringResource(destination.labelRes),
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis,
-              fontSize = 16.sp,
-              fontWeight = if (selectedDestination == index) FontWeight.Medium else FontWeight.Normal,
-              color = if (selectedDestination == index) Colors.BluePrimary else Colors.BlueGrey40,
-              fontFamily = ibmpiexsansthailooped
-            )
-          }
-        )
-      }
-    }
-
-    NavHost(
-      navController = navController,
-      startDestination = startDestination.route,
-      enterTransition = { EnterTransition.None },
-      exitTransition = { ExitTransition.None },
-      popEnterTransition = { EnterTransition.None },
-      popExitTransition = { ExitTransition.None },
-      modifier = Modifier.padding(12.dp)
-    ) {
-      composable(LiftTabs.Static.route) {
-        LiftStatic(app)
-      }
-      composable(LiftTabs.Dynamic.route) {
-        LiftPosition(app)
-      }
-    }
-  }
-}
-
-@Composable
-fun LiftStatic(app: App) {
-  val scope = rememberCoroutineScope()
-
-  fun sendCommand(command: String) {
-    if (command.isEmpty()) return
-
-    scope.launch {
-      app.dispenseService?.let { dispenseService ->
-
-        val continueReturn = withContext(Dispatchers.IO) {
-          try {
-            dispenseService.sendTestModuleStty2(command)
-          } catch (e: Exception) {
-            Log.e("Dispense", "Error during dispensing: ${e.message}")
-            false
-          }
-        }
-        Log.d("Dispense", "continue: $continueReturn")
-      } ?: run {
-        Log.e("Dispense", "Dispense service is not available")
-      }
-    }
-  }
-
-  Column(
-    verticalArrangement = Arrangement.spacedBy(12.dp)
-  ) {
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 1400 1403") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        "${stringResource(R.string.floor)} 6",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 1210 1213") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        "${stringResource(R.string.floor)} 5",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 1010 1013") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        "${stringResource(R.string.floor)} 4",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 790 793") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        "${stringResource(R.string.floor)} 3",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 580 583") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        "${stringResource(R.string.floor)} 2",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 360 363") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
-      Text(
-        "${stringResource(R.string.floor)} 1",
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 -1 2") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-      gradient = Brush.verticalGradient(
-        colors = listOf(
-          Colors.BlueGrey80,
-          Colors.BlueGrey80
-        )
-      )
-    ) {
-      Text(
-        stringResource(R.string.return_home),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BluePrimary
-      )
-    }
-  }
-}
-
-@Composable
-fun LiftPosition(app: App) {
-  val scope = rememberCoroutineScope()
-  var liftPosition by remember { mutableStateOf("") }
-
-  fun sendCommand(command: String) {
-    if (command.isEmpty()) return
-
-    scope.launch {
-      app.dispenseService?.let { dispenseService ->
-
-        val continueReturn = withContext(Dispatchers.IO) {
-          try {
-            dispenseService.sendTestModuleStty2(command)
-          } catch (e: Exception) {
-            Log.e("Dispense", "Error during dispensing: ${e.message}")
-            false
-          }
-        }
-        Log.d("Dispense", "continue: $continueReturn")
-      } ?: run {
-        Log.e("Dispense", "Dispense service is not available")
-      }
-    }
-  }
-
-  Column(
-    verticalArrangement = Arrangement.spacedBy(12.dp)
-  ) {
-    OutlinedTextField(
-      value = liftPosition,
-      onValueChange = { newValue ->
-        if (newValue.isEmpty()) {
-          liftPosition = ""
-          return@OutlinedTextField
-        }
-
-        if (newValue == "-") {
-          liftPosition = "-"
-          return@OutlinedTextField
-        }
-
-        val filteredText = newValue.filterIndexed { index, char ->
-          char.isDigit() || (index == 0 && char == '-')
-        }
-
-        val number = filteredText.toIntOrNull()
-
-        liftPosition = number?.coerceIn(-1, 1400)?.toString() ?: ""
+    AnimatedContent(
+      targetState = step,
+      transitionSpec = {
+        fadeIn(motion.short()) togetherWith fadeOut(motion.short())
       },
-      label = { Text(stringResource(R.string.location_value)) },
-      modifier = Modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      textStyle = TextStyle(fontSize = 20.sp),
-      singleLine = true,
-      maxLines = 1,
-      keyboardOptions = KeyboardOptions.Default.copy(
-        imeAction = ImeAction.Next,
-        keyboardType = KeyboardType.Number
-      ),
-      keyboardActions = KeyboardActions(
-        onDone = {
-          if (liftPosition.isEmpty()) return@KeyboardActions
-
-          sendCommand("# 1 1 1 $liftPosition ${liftPosition + 3}")
-        }),
-      colors = TextFieldDefaults.colors(
-        focusedTextColor = Colors.BlueSecondary,
-        focusedIndicatorColor = Colors.BlueSecondary,
-        unfocusedIndicatorColor = Colors.BlueSecondary.copy(alpha = 0.3f),
-        focusedLabelColor = Colors.BlueSecondary,
-        unfocusedLabelColor = Colors.BlueGrey40,
-        cursorColor = Colors.BlueSecondary,
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        disabledContainerColor = Color.Transparent,
-        errorContainerColor = Color.Transparent,
-        focusedLeadingIconColor = Colors.BlueSecondary
+      label = "dispenseStep"
+    ) { current ->
+      WsStatusBadge(
+        text = current.name,
+        tone = when (current) {
+          DispenseStep.READY -> WsTone.Neutral
+          DispenseStep.DONE -> WsTone.Success
+          else -> WsTone.Info
+        }
       )
+    }
+  }
+}
+
+@Composable
+private fun CardTitle(title: String, overline: String? = null) {
+  Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleMedium,
+      color = WsTheme.colors.brand
     )
-    GradientButton(
-      onClick = {
-        if (liftPosition.isEmpty()) return@GradientButton
-
-        sendCommand("# 1 1 1 $liftPosition ${liftPosition + 3}")
-      },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-    ) {
+    if (overline != null) {
       Text(
-        stringResource(R.string.sent),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BlueGrey100
-      )
-    }
-    GradientButton(
-      onClick = { sendCommand("# 1 1 1 -1 2") },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp),
-      gradient = Brush.verticalGradient(
-        colors = listOf(
-          Colors.BlueGrey80,
-          Colors.BlueGrey80
-        )
-      )
-    ) {
-      Text(
-        stringResource(R.string.return_home),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Colors.BluePrimary
+        text = overline,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
       )
     }
   }
 }
 
-@SuppressLint("ContextCastToActivity")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SlotGridWithBottomSheet(app: App, context: Context) {
+private fun GroupLabel(text: String) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.labelLarge,
+    color = MaterialTheme.colorScheme.onSurfaceVariant
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// VMC (ttyS1)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun VmcCard(app: App, context: Context, log: ConsoleLog) {
   val scope = rememberCoroutineScope()
-  val numbers = (1..60).toList()
-  val sheetState = rememberModalBottomSheetState()
-  var showBottomSheet by remember { mutableStateOf(false) }
-  var selectedNumber by remember { mutableIntStateOf(1) }
-  val qty = remember { mutableIntStateOf(1) }
+  var selectedSlot by remember { mutableIntStateOf(1) }
+  var qty by remember { mutableIntStateOf(1) }
+  var springBusy by remember { mutableStateOf(false) }
   var openAlertDialog by remember { mutableStateOf(false) }
   var isDispenseServiceReady by remember { mutableStateOf(false) }
-  val contextLang = LocalContext.current
 
   LaunchedEffect(Unit) {
     while (!app.isInitialized) {
       delay(100)
     }
     isDispenseServiceReady = true
-  }
-
-  LazyVerticalGrid(
-    columns = GridCells.Fixed(10),
-    modifier = Modifier.fillMaxSize(),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
-  ) {
-    items(numbers) { number ->
-      Card(
-        modifier = Modifier
-          .aspectRatio(1f)
-          .clip(RoundedCornerShape(RoundRadius.Large))
-          .clickable {
-            if (isDispenseServiceReady) {
-              qty.intValue = 1
-              selectedNumber = number
-              showBottomSheet = true
-            }
-          },
-        colors = CardDefaults.cardColors(
-          containerColor = Colors.BlueGrey80
-        ),
-        elevation = CardDefaults.cardElevation(1.5.dp)
-      ) {
-        Box(
-          modifier = Modifier.fillMaxSize(),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = number.toString(),
-            fontFamily = ibmpiexsansthailooped,
-            color = Colors.BluePrimary,
-            fontWeight = FontWeight.Medium
-          )
-        }
-      }
-    }
-  }
-
-  if (!isDispenseServiceReady) {
-    Box(
-      modifier = Modifier.fillMaxSize(),
-      contentAlignment = Alignment.Center
-    ) {
-      Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        Text(contextLang.getString(R.string.connecting_system_dispense))
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(contextLang.getString(R.string.please_wait), style = TextStyle(fontSize = 14.sp))
-      }
-    }
-  }
-
-  if (showBottomSheet) {
-    ModalBottomSheet(
-      onDismissRequest = {
-        showBottomSheet = false
-      },
-      sheetState = sheetState,
-      containerColor = Colors.BlueGrey100
-    ) {
-      Column(
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(10.dp)
-      ) {
-        Text(
-          "${contextLang.getString(R.string.selected_position)} $selectedNumber",
-          style = TextStyle(fontSize = 32.sp)
-        )
-        Spacer(modifier = Modifier.height(15.dp))
-        Text(contextLang.getString(R.string.quantity), style = TextStyle(fontSize = 32.sp))
-        Spacer(modifier = Modifier.height(15.dp))
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.Center,
-          modifier = Modifier.fillMaxWidth()
-        ) {
-          GradientButton(
-            onClick = {
-              if (qty.intValue > 1) {
-                qty.intValue = qty.intValue - 1
-              }
-            },
-            shape = RoundedCornerShape(RoundRadius.Large),
-            modifier = Modifier.height(58.dp)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.remove_24px),
-              contentDescription = "remove_24px",
-              tint = Colors.BlueGrey100,
-              modifier = Modifier.size(32.dp)
-            )
-          }
-          Spacer(modifier = Modifier.width(32.dp))
-          Text(qty.intValue.toString(), style = TextStyle(fontSize = 42.sp))
-          Spacer(modifier = Modifier.width(32.dp))
-          GradientButton(
-            onClick = {
-              if (qty.intValue < 10) {
-                qty.intValue = qty.intValue + 1
-              }
-            },
-            shape = RoundedCornerShape(RoundRadius.Large),
-            modifier = Modifier.height(58.dp)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.add_24px),
-              contentDescription = "add_24px",
-              tint = Colors.BlueGrey100,
-              modifier = Modifier.size(32.dp)
-            )
-          }
-        }
-        Spacer(modifier = Modifier.height(30.dp))
-        GradientButton(
-          onClick = {
-            scope.launch {
-              app.dispenseService?.let { dispenseService ->
-                openAlertDialog = true
-
-                val continueReturn = withContext(Dispatchers.IO) {
-                  try {
-                    dispenseService.sendToMachine(
-                      dispenseQty = qty.intValue,
-                      position = selectedNumber
-                    )
-                  } catch (e: Exception) {
-                    Log.e("Dispense", "Error during dispensing: ${e.message}")
-                    false
-                  }
-                }
-
-                Log.d("Dispense", "continue: $continueReturn")
-                openAlertDialog = false
-              } ?: run {
-                Log.e("Dispense", "Dispense service is not available")
-              }
-            }
-
-            scope.launch { sheetState.hide() }.invokeOnCompletion {
-              if (!sheetState.isVisible) {
-                showBottomSheet = false
-              }
-            }
-          },
-          shape = RoundedCornerShape(RoundRadius.Large),
-          modifier = Modifier
-            .fillMaxWidth(fraction = 0.65f)
-            .height(58.dp)
-        ) {
-          if (isDispenseServiceReady) {
-            Icon(
-              painter = painterResource(R.drawable.send_24px),
-              contentDescription = "send_24px",
-              tint = Colors.BlueGrey100,
-              modifier = Modifier.size(52.dp)
-            )
-          } else {
-            Text(
-              contextLang.getString(
-                R.string.connecting_system_dispense
-              ),
-              color = Colors.BlueGrey100,
-              fontWeight = FontWeight.Medium,
-              fontFamily = ibmpiexsansthailooped,
-              fontSize = 24.sp
-            )
-          }
-        }
-      }
-    }
   }
 
   LaunchedEffect(openAlertDialog) {
@@ -1060,20 +388,475 @@ fun SlotGridWithBottomSheet(app: App, context: Context) {
     }
   }
 
-  LaunchedEffect(showBottomSheet) {
-    if (showBottomSheet) {
-      delay(20)
-      (context as? Activity)?.let { activity ->
-        HideSystemControll.manageSystemBars(activity, true)
+  fun runSpringTest(position: Int) {
+    if (springBusy) return
+
+    scope.launch {
+      springBusy = true
+      try {
+        sendStty1(app, log, position)
+      } finally {
+        springBusy = false
+      }
+    }
+  }
+
+  fun runDispenseTest(position: Int, quantity: Int) {
+    scope.launch {
+      app.dispenseService?.let { dispenseService ->
+        openAlertDialog = true
+        log.add(CHANNEL_S1, "dispense slot $position x$quantity", EntryKind.Sent)
+
+        val continueReturn = withContext(Dispatchers.IO) {
+          try {
+            dispenseService.sendToMachine(
+              dispenseQty = quantity,
+              position = position
+            )
+          } catch (e: Exception) {
+            Log.e("Dispense", "Error during dispensing: ${e.message}")
+            false
+          }
+        }
+
+        Log.d("Dispense", "continue: $continueReturn")
+        val (text, kind) = describeResult(continueReturn)
+        log.add(CHANNEL_S1, text, kind)
+        openAlertDialog = false
+      } ?: run {
+        Log.e("Dispense", "Dispense service is not available")
+      }
+    }
+  }
+
+  WsCard(modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+      CardTitle(
+        title = stringResource(R.string.ui4_console_vmc),
+        overline = stringResource(R.string.dispense_test_tool_position)
+      )
+
+      GroupLabel("${stringResource(R.string.selected_position)} $selectedSlot")
+      SlotPicker(
+        selected = selectedSlot,
+        onSelect = {
+          qty = 1
+          selectedSlot = it
+        }
+      )
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        WsButton(
+          text = stringResource(R.string.test_spring),
+          onClick = { runSpringTest(selectedSlot) },
+          modifier = Modifier.weight(1f),
+          variant = WsButtonVariant.Secondary,
+          loading = springBusy,
+          fullWidth = true
+        )
+      }
+
+      GroupLabel(stringResource(R.string.quantity))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        WsQuantityStepper(
+          value = qty,
+          onValueChange = { qty = it },
+          min = 1,
+          max = 10
+        )
+        WsButton(
+          text = if (isDispenseServiceReady) stringResource(R.string.ui4_console_dispense_test)
+          else stringResource(R.string.connecting_system_dispense),
+          onClick = { runDispenseTest(selectedSlot, qty) },
+          modifier = Modifier.weight(1f),
+          enabled = isDispenseServiceReady && !openAlertDialog,
+          fullWidth = true
+        )
+      }
+      if (!isDispenseServiceReady) {
+        Text(
+          text = stringResource(R.string.please_wait),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
       }
     }
   }
 
   if (openAlertDialog) {
-    AlertDialogCustom(
-      dialogTitle = contextLang.getString(R.string.dispensing),
-      dialogText = contextLang.getString(R.string.dispensing_please_wait),
-      icon = R.drawable.reading
+    WsDialog(
+      onDismissRequest = {},
+      title = stringResource(R.string.dispensing),
+      body = stringResource(R.string.dispensing_please_wait),
+      tone = WsTone.Info,
+      primaryAction = WsDialogAction(
+        label = stringResource(R.string.dispensing),
+        onClick = {},
+        enabled = false,
+        loading = true
+      ),
+      dismissOnOutsideClick = false
     )
   }
+}
+
+/** 1..60 slot grid; 10 columns when there is room. */
+@Composable
+private fun SlotPicker(selected: Int, onSelect: (Int) -> Unit) {
+  BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    val columns = when {
+      maxWidth >= 560.dp -> 10
+      maxWidth >= 420.dp -> 6
+      else -> 5
+    }
+    val rows = remember(columns) { (1..60).chunked(columns) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)) {
+      rows.forEach { rowNumbers ->
+        Row(horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)) {
+          rowNumbers.forEach { number ->
+            SlotCell(
+              number = number,
+              selected = number == selected,
+              onClick = { onSelect(number) },
+              modifier = Modifier.weight(1f)
+            )
+          }
+          repeat(columns - rowNumbers.size) { Spacer(Modifier.weight(1f)) }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SlotCell(
+  number: Int,
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  val colors = WsTheme.colors
+  val interactionSource = remember { MutableInteractionSource() }
+  val container by animateColorAsState(
+    targetValue = if (selected) colors.action else MaterialTheme.colorScheme.surfaceVariant,
+    animationSpec = WsTheme.motion.short(),
+    label = "slotCell"
+  )
+
+  Box(
+    modifier = modifier
+      .aspectRatio(1f)
+      .pressScale(interactionSource)
+      .clip(WsTheme.shapes.small)
+      .background(container)
+      .selectable(
+        selected = selected,
+        interactionSource = interactionSource,
+        indication = null,
+        role = Role.RadioButton,
+        onClick = onClick
+      ),
+    contentAlignment = Alignment.Center
+  ) {
+    Text(
+      text = number.toString(),
+      style = MaterialTheme.typography.titleSmall,
+      color = if (selected) colors.onAction else MaterialTheme.colorScheme.onSurface
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rack board (ttyS2)
+// ---------------------------------------------------------------------------------------------
+
+private val Floors = listOf(
+  6 to "# 1 1 1 1400 1403",
+  5 to "# 1 1 1 1210 1213",
+  4 to "# 1 1 1 1010 1013",
+  3 to "# 1 1 1 790 793",
+  2 to "# 1 1 1 580 583",
+  1 to "# 1 1 1 360 363"
+)
+
+private const val CMD_RETURN_HOME = "# 1 1 1 -1 2"
+
+@Composable
+private fun RackCard(app: App, log: ConsoleLog) {
+  val scope = rememberCoroutineScope()
+  val send: (String) -> Unit = { command -> scope.launch { sendStty2(app, log, command) } }
+
+  var selectedTab by rememberSaveable { mutableIntStateOf(LiftTabs.Static.ordinal) }
+  val tabLabels = LiftTabs.entries.map { stringResource(it.labelRes) }
+  val motion = WsTheme.motion
+
+  WsCard(modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+      CardTitle(
+        title = stringResource(R.string.ui4_console_rack),
+        overline = stringResource(R.string.ui4_console_rack_door)
+      )
+
+      Row(horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
+        ) {
+          GroupLabel(stringResource(R.string.test_rack))
+          WsButton(
+            text = stringResource(R.string.Lock_rack),
+            onClick = { send("# 1 1 3 1 6") },
+            variant = WsButtonVariant.Tonal,
+            fullWidth = true
+          )
+          WsButton(
+            text = stringResource(R.string.unlock_rack),
+            onClick = { send("# 1 1 3 0 5") },
+            variant = WsButtonVariant.Secondary,
+            fullWidth = true
+          )
+        }
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
+        ) {
+          GroupLabel(stringResource(R.string.test_door))
+          WsButton(
+            text = stringResource(R.string.door_open),
+            onClick = { send("# 1 1 5 10 17") },
+            variant = WsButtonVariant.Tonal,
+            fullWidth = true
+          )
+          WsButton(
+            text = stringResource(R.string.door_close),
+            onClick = { send("# 1 1 6 10 18") },
+            variant = WsButtonVariant.Secondary,
+            fullWidth = true
+          )
+        }
+      }
+
+      GroupLabel(stringResource(R.string.test_lift))
+      WsSegmentedTabs(
+        options = tabLabels,
+        selectedIndex = selectedTab,
+        onSelectedChange = { selectedTab = it }
+      )
+
+      AnimatedContent(
+        targetState = selectedTab,
+        transitionSpec = {
+          fadeIn(motion.medium()) togetherWith fadeOut(motion.short())
+        },
+        label = "liftTab"
+      ) { tab ->
+        if (tab == LiftTabs.Static.ordinal) {
+          LiftStatic(send)
+        } else {
+          LiftPosition(send)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LiftStatic(send: (String) -> Unit) {
+  val floorLabel = stringResource(R.string.floor)
+
+  Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)) {
+    Floors.chunked(3).forEach { rowFloors ->
+      Row(horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)) {
+        rowFloors.forEach { (floor, command) ->
+          WsButton(
+            text = "$floorLabel $floor",
+            onClick = { send(command) },
+            modifier = Modifier.weight(1f),
+            variant = WsButtonVariant.Tonal,
+            fullWidth = true
+          )
+        }
+      }
+    }
+    WsButton(
+      text = stringResource(R.string.return_home),
+      onClick = { send(CMD_RETURN_HOME) },
+      variant = WsButtonVariant.Secondary,
+      fullWidth = true
+    )
+  }
+}
+
+@Composable
+private fun LiftPosition(send: (String) -> Unit) {
+  var liftPosition by remember { mutableStateOf("") }
+
+  Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm),
+      verticalAlignment = Alignment.Top
+    ) {
+      WsTextField(
+        value = liftPosition,
+        onValueChange = { newValue ->
+          if (newValue.isEmpty()) {
+            liftPosition = ""
+          } else if (newValue == "-") {
+            liftPosition = "-"
+          } else {
+            val filteredText = newValue.filterIndexed { index, char ->
+              char.isDigit() || (index == 0 && char == '-')
+            }
+
+            val number = filteredText.toIntOrNull()
+
+            liftPosition = number?.coerceIn(-1, 1400)?.toString() ?: ""
+          }
+        },
+        modifier = Modifier.weight(1f),
+        label = stringResource(R.string.location_value),
+        keyboardOptions = KeyboardOptions.Default.copy(
+          imeAction = ImeAction.Next,
+          keyboardType = KeyboardType.Number
+        ),
+        keyboardActions = KeyboardActions(
+          onDone = {
+            // Checksum is numeric (1+1+1+floor); the old "${liftPosition + 3}" concatenated strings.
+            liftPosition.toIntOrNull()?.let { floor ->
+              send(MachineProtocol.liftToFloorCommand(floor))
+            }
+          })
+      )
+      WsButton(
+        text = stringResource(R.string.sent),
+        onClick = {
+          liftPosition.toIntOrNull()?.let { floor ->
+            send(MachineProtocol.liftToFloorCommand(floor))
+          }
+        },
+        modifier = Modifier.padding(top = WsTheme.spacing.xxs)
+      )
+    }
+    WsButton(
+      text = stringResource(R.string.return_home),
+      onClick = { send(CMD_RETURN_HOME) },
+      variant = WsButtonVariant.Secondary,
+      fullWidth = true
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Log panel
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun LogPanel(log: ConsoleLog, modifier: Modifier = Modifier) {
+  val entries = log.entries
+  val listState = rememberLazyListState()
+  val reduceMotion = WsTheme.motion.reduceMotion
+  val lastId = entries.lastOrNull()?.id
+
+  LaunchedEffect(entries.size) {
+    if (entries.isNotEmpty()) {
+      if (reduceMotion) listState.scrollToItem(entries.lastIndex)
+      else listState.animateScrollToItem(entries.lastIndex)
+    }
+  }
+
+  Column(
+    modifier = modifier
+      .fillMaxWidth()
+      .background(MaterialTheme.colorScheme.surface, WsTheme.shapes.card)
+      .border(
+        WsTheme.elevation.outlineWidth,
+        MaterialTheme.colorScheme.outlineVariant,
+        WsTheme.shapes.card
+      )
+      .padding(WsTheme.spacing.md),
+    verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+  ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+      ) {
+        CardTitle(stringResource(R.string.ui4_console_log))
+        WsButton(
+          text = stringResource(R.string.ui4_console_clear),
+          onClick = { log.clear() },
+          variant = WsButtonVariant.Tonal,
+          size = WsButtonSize.Medium,
+          enabled = entries.isNotEmpty()
+        )
+      }
+
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .weight(1f, fill = true)
+          .clip(WsTheme.shapes.small)
+          .background(MaterialTheme.colorScheme.inverseSurface)
+      ) {
+        if (entries.isEmpty()) {
+          Text(
+            text = stringResource(R.string.ui4_console_log_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+            modifier = Modifier
+              .align(Alignment.Center)
+              .padding(WsTheme.spacing.md)
+          )
+        } else {
+          LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(WsTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)
+          ) {
+            items(items = entries, key = { it.id }) { entry ->
+              LogLine(entry, isNewest = entry.id == lastId, modifier = Modifier.animateItem())
+            }
+          }
+        }
+      }
+  }
+}
+
+@Composable
+private fun LogLine(entry: ConsoleEntry, isNewest: Boolean, modifier: Modifier = Modifier) {
+  val colors = WsTheme.colors
+  val scheme = MaterialTheme.colorScheme
+  val (background, content) = when (entry.kind) {
+    EntryKind.Ok -> colors.successContainer to colors.onSuccessContainer
+    EntryKind.Error -> colors.dangerContainer to colors.onDangerContainer
+    EntryKind.Sent ->
+      (if (isNewest) scheme.inverseOnSurface.copy(alpha = 0.16f) else Color.Transparent) to
+        scheme.inverseOnSurface
+  }
+  val marker = when (entry.kind) {
+    EntryKind.Sent -> ">"
+    EntryKind.Ok -> "<"
+    EntryKind.Error -> "!"
+  }
+
+  Text(
+    text = "${entry.time} ${entry.channel} $marker ${entry.text}",
+    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+    color = content,
+    modifier = modifier
+      .fillMaxWidth()
+      .clip(WsTheme.shapes.small)
+      .background(background)
+      .padding(horizontal = WsTheme.spacing.xs, vertical = WsTheme.spacing.xxs)
+  )
 }

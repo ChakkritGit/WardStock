@@ -1,9 +1,6 @@
 package com.thanes.wardstock.screens.manage.machine
 
-import android.widget.Toast
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,8 +11,10 @@ import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.MachineViewModel
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.screens.manage.user.ManageFlash
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 
@@ -24,29 +23,26 @@ fun EditMachine(navController: NavHostController, machineSharedViewModel: Machin
   val context = LocalContext.current
   var canClick by remember { mutableStateOf(true) }
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
+  val messenger = rememberWsMessenger()
   val successMessage = stringResource(R.string.successfully)
   val completeFieldMessage = stringResource(R.string.complete_field)
 
   val machine = machineSharedViewModel.selectedMachine
 
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
-
-  Scaffold(
+  WsScaffold(
     topBar = {
-      AppBar(
-        title = stringResource(R.string.edit), onBack = {
+      WsTopBar(
+        title = stringResource(R.string.edit),
+        subtitle = machine?.machineName,
+        onBack = {
           if (canClick) {
             canClick = false
             navController.popBackStack()
           }
-        })
-    }, containerColor = Colors.BlueGrey100
+        }
+      )
+    },
+    messenger = messenger
   ) { innerPadding ->
     if (machine != null) {
       MachineFormScreen(
@@ -55,6 +51,7 @@ fun EditMachine(navController: NavHostController, machineSharedViewModel: Machin
         isLoading = isLoading,
         navController = navController,
         machineSharedViewModel = machineSharedViewModel,
+        messenger = messenger,
         initialData = MachineFormState(
           id = machine.id,
           machineName = machine.machineName,
@@ -73,7 +70,7 @@ fun EditMachine(navController: NavHostController, machineSharedViewModel: Machin
               formState.machineName.isNotBlank() && formState.location.isNotBlank() && formState.capacity != 0
 
             if (!isValid) {
-              errorMessage = completeFieldMessage
+              messenger.error(completeFieldMessage)
               isLoading = false
               return@MachineFormScreen false
             }
@@ -88,18 +85,18 @@ fun EditMachine(navController: NavHostController, machineSharedViewModel: Machin
             )
 
             return@MachineFormScreen if (response.isSuccessful) {
-              errorMessage = successMessage
+              ManageFlash.post(successMessage)
               machineSharedViewModel.fetchMachine()
               navController.popBackStack()
               true
             } else {
               val errorJson = response.errorBody()?.string()
               val message = parseErrorMessage(response.code(), errorJson)
-              errorMessage = message
+              messenger.error(message)
               false
             }
           } catch (e: Exception) {
-            errorMessage = parseExceptionMessage(e)
+            messenger.error(parseExceptionMessage(e))
             false
           } finally {
             isLoading = false

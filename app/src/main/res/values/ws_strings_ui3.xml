@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the login, finger vein, user and machine management screens. Prefix: ui3_ -->
+<resources>
+  <!-- Login -->
+  <string name="ui3_login_welcome">Sign in to continue</string>
+  <string name="ui3_login_locked_badge">Locked, try again in %1$d s</string>
+  <string name="ui3_login_unlocked">System unlocked</string>
+  <string name="ui3_login_logo">App logo</string>
+
+  <!-- Finger vein -->
+  <string name="ui3_fv_title">Verify with fingerprint</string>
+  <string name="ui3_fv_status_idle">Not scanning</string>
+  <string name="ui3_fv_status_waiting">Waiting for finger</string>
+  <string name="ui3_fv_status_finger_down">Finger detected</string>
+  <string name="ui3_fv_status_success">Success</string>
+  <string name="ui3_fv_status_failed">Not matched</string>
+  <string name="ui3_fv_status_locked">Locked</string>
+  <string name="ui3_fv_locked">System locked</string>
+  <string name="ui3_fv_scan_image">Vein scan image</string>
+  <string name="ui3_fv_scan_placeholder">Fingerprint scanner</string>
+  <string name="ui3_fv_step_place">Place finger</string>
+  <string name="ui3_fv_step_lift">Lift finger</string>
+  <string name="ui3_fv_step_again">Place again</string>
+  <string name="ui3_fv_user_id">User ID (UID)</string>
+  <string name="ui3_fv_delete_user">Delete user</string>
+  <string name="ui3_fv_enroll">Enroll</string>
+  <string name="ui3_fv_stop">Stop</string>
+  <string name="ui3_fv_verify">Verify</string>
+  <string name="ui3_fv_controls">Device test</string>
+  <string name="ui3_fv_log_title">Message log</string>
+  <string name="ui3_fv_log_toggle">Show message log</string>
+
+  <!-- Lists -->
+  <string name="ui3_list_results">items</string>
+  <string name="ui3_list_load_error">Could not load data</string>
+  <string name="ui3_list_no_match">No results found</string>
+  <string name="ui3_list_no_match_hint">Try a different keyword</string>
+  <string name="ui3_user_open_details">Open details</string>
+
+  <!-- User form -->
+  <string name="ui3_user_section_photo">Photo</string>
+  <string name="ui3_user_section_account">Account</string>
+  <string name="ui3_user_section_role">Permissions</string>
+  <string name="ui3_user_section_biometrics">Biometrics</string>
+  <string name="ui3_user_photo_hint">Tap to choose a photo</string>
+  <string name="ui3_user_change_photo">Change photo</string>
+
+  <!-- Machine form -->
+  <string name="ui3_machine_section_info">Machine details</string>
+  <string name="ui3_machine_section_status">Status</string>
+  <string name="ui3_machine_capacity_hint">Enter a number from 1 to 180</string>
+  <string name="ui3_machine_delete_confirm">Do you want to delete this machine?</string>
+
+  <!-- Fingerprint management -->
+  <string name="ui3_fp_description_label">Description (e.g. right index finger)</string>
+  <string name="ui3_fp_need_scan">Please scan your fingerprint and enter a description</string>
+  <string name="ui3_fp_added">Fingerprint added</string>
+  <string name="ui3_fp_user_missing">User not found</string>
+  <string name="ui3_fp_scanned">Fingerprint scanned</string>
+  <string name="ui3_fp_empty">No fingerprints yet</string>
+  <string name="ui3_fp_limit_reached">Maximum of 5 fingerprints reached</string>
+  <string name="ui3_fp_registered">Registered</string>
+  <string name="ui3_fp_section_scan">Scan</string>
+  <string name="ui3_fp_section_details">Details</string>
+</resources>

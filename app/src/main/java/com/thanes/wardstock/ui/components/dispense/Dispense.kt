@@ -2,13 +2,10 @@ package com.thanes.wardstock.ui.components.dispense
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,10 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.thanes.wardstock.R
+import com.thanes.wardstock.ui.designsystem.components.WsDialog
+import com.thanes.wardstock.ui.designsystem.components.WsDialogAction
+import com.thanes.wardstock.ui.designsystem.components.WsTextField
 import com.thanes.wardstock.data.repositories.ApiRepository
-import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.CompletableDeferred
@@ -92,59 +91,63 @@ fun AuthConfirmDialog(
 ) {
   var username by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
-  var errorMessage by remember { mutableStateOf<String?>(null) }
+  var showError by remember { mutableStateOf(false) }
   var isVerifying by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
 
-  AlertDialog(
+  WsDialog(
     onDismissRequest = onDismiss,
-    title = { Text("ยืนยันตัวตน") },
-    text = {
-      Column {
-        OutlinedTextField(
-          value = username,
-          onValueChange = { username = it },
-          label = { Text("Username") }
-        )
-        OutlinedTextField(
-          value = password,
-          onValueChange = { password = it },
-          label = { Text("Password") },
-          visualTransformation = PasswordVisualTransformation()
-        )
-        errorMessage?.let {
-          Spacer(Modifier.height(8.dp))
-          Text(it, color = Colors.alert)
-        }
-      }
-    },
-    confirmButton = {
-      TextButton(
-        enabled = !isVerifying,
-        onClick = {
-          if (isVerifying) return@TextButton
-          isVerifying = true
-          scope.launch {
-            try {
-              val verified = onConfirm(username, password)
-              if (!verified) {
-                errorMessage = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
-              }
-            } finally {
-              isVerifying = false
+    title = stringResource(R.string.ui1_auth_title),
+    body = stringResource(R.string.ui1_auth_body),
+    icon = Icons.Default.Lock,
+    primaryAction = WsDialogAction(
+      label = stringResource(R.string.ui1_auth_allow),
+      loading = isVerifying,
+      onClick = {
+        if (isVerifying) return@WsDialogAction
+        isVerifying = true
+        scope.launch {
+          try {
+            val verified = onConfirm(username, password)
+            if (!verified) {
+              showError = true
             }
+          } finally {
+            isVerifying = false
           }
         }
-      ) {
-        Text("อนุญาต")
       }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) {
-        Text("ปิด")
-      }
-    }
-  )
+    ),
+    secondaryAction = WsDialogAction(
+      label = stringResource(R.string.ui1_auth_close),
+      onClick = onDismiss
+    )
+  ) {
+    WsTextField(
+      value = username,
+      onValueChange = {
+        username = it
+        showError = false
+      },
+      label = stringResource(R.string.ui1_auth_username),
+      leadingIcon = Icons.Default.Person,
+      enabled = !isVerifying,
+      modifier = Modifier.fillMaxWidth()
+    )
+    WsTextField(
+      value = password,
+      onValueChange = {
+        password = it
+        showError = false
+      },
+      label = stringResource(R.string.ui1_auth_password),
+      leadingIcon = Icons.Default.Lock,
+      isPassword = true,
+      enabled = !isVerifying,
+      errorText = if (showError) stringResource(R.string.ui1_auth_error) else null,
+      modifier = Modifier.fillMaxWidth()
+    )
+  }
 }
 
 suspend fun verifyUser(username: String, password: String): Boolean {

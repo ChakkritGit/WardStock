@@ -1,178 +1,114 @@
 package com.thanes.wardstock.ui.components.report
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.NavigationItem
-import com.thanes.wardstock.ui.components.manage.AnimatedCardItem
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import kotlinx.coroutines.delay
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.theme.WsTheme
 
 @Composable
 fun ReportListItem(navController: NavHostController) {
   val reportItems = remember { ReportItems.getReportItems() }
 
-  LazyColumn(
-    modifier = Modifier
-      .fillMaxSize()
+  LazyVerticalGrid(
+    columns = GridCells.Adaptive(minSize = 360.dp),
+    modifier = Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(
+      horizontal = WsTheme.spacing.screenHorizontal,
+      vertical = WsTheme.spacing.screenVertical
+    ),
+    verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md),
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
   ) {
-    itemsIndexed(
-      items = reportItems
-    ) { index, item ->
-      AnimatedCardItem(index, item) { navController.navigate(item.route) }
+    items(items = reportItems, key = { it.route }) { item ->
+      ReportItemCard(
+        item = item,
+        onClick = { navController.navigate(item.route) },
+        modifier = Modifier.animateItem()
+      )
     }
-  }
-}
-
-@Composable
-fun AnimatedCardItem(
-  index: Int,
-  item: NavigationItem,
-  onClick: () -> Unit
-) {
-  var visible by remember { mutableStateOf(false) }
-
-  val animatedScale by animateFloatAsState(
-    targetValue = if (visible) 1f else 0.85f,
-    animationSpec = tween(
-      durationMillis = 300,
-      easing = FastOutSlowInEasing
-    ),
-    label = "scale"
-  )
-
-  val animatedAlpha by animateFloatAsState(
-    targetValue = if (visible) 1f else 0f,
-    animationSpec = tween(
-      durationMillis = 250,
-      easing = LinearOutSlowInEasing
-    ),
-    label = "alpha"
-  )
-
-  val animatedOffsetY by animateIntAsState(
-    targetValue = if (visible) 0 else 100,
-    animationSpec = tween(
-      durationMillis = 250,
-      easing = FastOutSlowInEasing
-    ),
-    label = "offsetY"
-  )
-
-  LaunchedEffect(Unit) {
-    delay(index * 80L)
-    visible = true
-  }
-
-  Box(
-    modifier = Modifier
-      .graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
-        alpha = animatedAlpha
-        translationY = animatedOffsetY.toFloat()
-      }
-      .clickable { onClick() },
-  ) {
-    ReportItemCard(item, onClick)
   }
 }
 
 @Composable
 fun ReportItemCard(
   item: NavigationItem,
-  onClick: () -> Unit
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
 ) {
-  Card(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(horizontal = 16.dp, vertical = 8.dp)
-      .clickable { onClick() },
-    shape = RoundedCornerShape(RoundRadius.Medium),
-    colors = CardDefaults.cardColors(
-      containerColor = Colors.BlueGrey120
-    ),
-    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+  WsCard(
+    modifier = modifier.fillMaxWidth(),
+    onClick = onClick,
+    raised = true,
+    contentPadding = PaddingValues(WsTheme.spacing.lg)
   ) {
     Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(16.dp),
+      modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween
+      horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
     ) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.weight(1f)
+      Box(
+        modifier = Modifier
+          .size(72.dp)
+          .background(WsTheme.colors.infoContainer, WsTheme.shapes.card),
+        contentAlignment = Alignment.Center
       ) {
-        Box(
-          modifier = Modifier
-            .size(54.dp)
-            .clip(RoundedCornerShape(RoundRadius.Medium))
-            .background(Colors.BluePrimary),
-          contentAlignment = Alignment.Center
-        ) {
-          Icon(
-            painter = painterResource(item.iconRes),
-            contentDescription = stringResource(item.titleRes),
-            tint = Colors.BlueGrey80,
-            modifier = Modifier.size(36.dp)
-          )
-        }
+        Icon(
+          painter = painterResource(item.iconRes),
+          contentDescription = null,
+          tint = WsTheme.colors.onInfoContainer,
+          modifier = Modifier.size(WsTheme.spacing.iconXl)
+        )
+      }
 
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)
+      ) {
         Text(
           text = stringResource(item.titleRes),
-          fontWeight = FontWeight.Medium,
-          fontSize = 24.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f)
+          style = MaterialTheme.typography.titleLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis
+        )
+        Text(
+          text = stringResource(R.string.ui4_report_min_max_desc),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis
         )
       }
 
       Icon(
         painter = painterResource(R.drawable.chevron_right_24px),
-        contentDescription = "Details",
-        tint = Colors.BlueGrey40,
-        modifier = Modifier.size(36.dp)
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(WsTheme.spacing.iconLg)
       )
     }
   }

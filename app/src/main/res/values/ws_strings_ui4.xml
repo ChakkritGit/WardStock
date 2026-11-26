@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of UI worker 4 (refill, reports, settings, dispense test tool). Prefix: ui4_ -->
+<resources>
+  <string name="ui4_stock_empty">Out of stock</string>
+  <string name="ui4_stock_low">Low stock</string>
+  <string name="ui4_stock_ok">In stock</string>
+  <string name="ui4_stock_of">of %1$d</string>
+  <string name="ui4_min_max_label">Min %1$d / Max %2$d</string>
+  <string name="ui4_slot">Slot %1$d</string>
+  <string name="ui4_refill_summary_total">All slots</string>
+  <string name="ui4_refill_summary_low">Low or empty</string>
+  <string name="ui4_refill_current">Current stock</string>
+  <string name="ui4_refill_new_qty">New quantity</string>
+  <string name="ui4_refill_range">Allowed range %1$d - %2$d</string>
+  <string name="ui4_refill_confirm">Confirm refill</string>
+  <string name="ui4_refill_no_match">No drug matches your search</string>
+  <string name="ui4_report_min_max_desc">Slots that are below minimum or above maximum stock</string>
+  <string name="ui4_report_table">Table</string>
+  <string name="ui4_report_pdf">PDF preview</string>
+  <string name="ui4_report_open_pdf">Open PDF</string>
+  <string name="ui4_report_below_min">Below min</string>
+  <string name="ui4_report_above_max">Above max</string>
+  <string name="ui4_report_within">Within range</string>
+  <string name="ui4_report_status">Status</string>
+  <string name="ui4_report_all_ok">All slots are within range</string>
+  <string name="ui4_settings_general">General</string>
+  <string name="ui4_settings_devices">Devices and tools</string>
+  <string name="ui4_settings_language_hint">Applies immediately</string>
+  <string name="ui4_console_vmc">VMC (ttyS1)</string>
+  <string name="ui4_console_rack">Rack board (ttyS2)</string>
+  <string name="ui4_console_connected">Connected</string>
+  <string name="ui4_console_step">Step</string>
+  <string name="ui4_console_log">Command log</string>
+  <string name="ui4_console_log_empty">No commands sent yet</string>
+  <string name="ui4_console_clear">Clear</string>
+  <string name="ui4_console_slot">Slot</string>
+  <string name="ui4_console_spring_test">Spring test</string>
+  <string name="ui4_console_dispense_test">Dispense test</string>
+  <string name="ui4_console_rack_door">Rack and door</string>
+  <string name="ui4_console_lift">Elevator</string>
+</resources>

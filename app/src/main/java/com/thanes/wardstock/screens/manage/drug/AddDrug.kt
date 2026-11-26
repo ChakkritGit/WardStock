@@ -1,10 +1,7 @@
 package com.thanes.wardstock.screens.manage.drug
 
 import android.content.Context
-import android.widget.Toast
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,9 +11,11 @@ import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.DrugViewModel
+import com.thanes.wardstock.screens.manage.shared.ManageFeedback
 import com.thanes.wardstock.services.upload.uriToMultipartBodyPart
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
 import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import java.time.format.DateTimeFormatter
@@ -29,20 +28,13 @@ fun AddDrug(
 ) {
   var canClick by remember { mutableStateOf(true) }
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
+  val messenger = rememberWsMessenger()
   val successMessage = stringResource(R.string.successfully)
   val completeFieldMessage = stringResource(R.string.complete_field)
 
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
-
-  Scaffold(
+  WsScaffold(
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.add_drug),
         onBack = {
           if (canClick) {
@@ -52,14 +44,14 @@ fun AddDrug(
         }
       )
     },
-    containerColor = Colors.BlueGrey100
+    messenger = messenger
   ) { innerPadding ->
     DrugFormScreen(
-      context = context,
-      innerPadding = innerPadding,
+      padding = innerPadding,
       isLoading = isLoading,
       navController = null,
       drugSharedViewModel = null,
+      messenger = messenger,
       onSubmit = { formState, uri ->
         if (isLoading) return@DrugFormScreen true
 
@@ -69,7 +61,7 @@ fun AddDrug(
                 && uri != null
 
         if (!isValid) {
-          errorMessage = completeFieldMessage
+          messenger.error(completeFieldMessage)
           isLoading = false
           return@DrugFormScreen false
         }
@@ -79,7 +71,7 @@ fun AddDrug(
 
           val imagePart = uriToMultipartBodyPart(context, uri)
           if (imagePart == null) {
-            errorMessage = completeFieldMessage
+            messenger.error(completeFieldMessage)
             return@DrugFormScreen false
           }
 
@@ -101,17 +93,16 @@ fun AddDrug(
           )
 
           return@DrugFormScreen if (response.isSuccessful) {
-            errorMessage = successMessage
+            ManageFeedback.pending = successMessage
             drugSharedViewModel.fetchDrug()
             navController.popBackStack()
             true
           } else {
-            val message = response.errorMessage()
-            errorMessage = message
+            messenger.error(response.errorMessage())
             false
           }
         } catch (e: Exception) {
-          errorMessage = parseExceptionMessage(e)
+          messenger.error(parseExceptionMessage(e))
           false
         } finally {
           isLoading = false

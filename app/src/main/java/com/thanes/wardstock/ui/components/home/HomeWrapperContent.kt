@@ -2,29 +2,34 @@ package com.thanes.wardstock.ui.components.home
 
 import android.content.Context
 import android.util.Log
-import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,17 +37,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rabbitmq.client.Channel
 import com.thanes.wardstock.App
 import com.thanes.wardstock.R
+import com.thanes.wardstock.data.models.OrderModel
 import com.thanes.wardstock.data.models.RabbitOrderMessage
 import com.thanes.wardstock.data.models.UserRole
 import com.thanes.wardstock.data.repositories.ApiRepository
@@ -53,14 +57,16 @@ import com.thanes.wardstock.services.rabbit.RabbitMQPendingAck
 import com.thanes.wardstock.services.rabbit.RabbitMQService
 import com.thanes.wardstock.ui.components.BarcodeInputField
 import com.thanes.wardstock.ui.components.dispense.AuthDialogController
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.components.dispense.DispensingOverlay
+import com.thanes.wardstock.ui.designsystem.components.WsLoadingSkeleton
+import com.thanes.wardstock.ui.designsystem.components.WsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
 import com.thanes.wardstock.utils.objectStringToGson
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,8 +75,20 @@ private const val ORDER_QUEUE = "vdOrder"
 private const val RABBIT_RETRY_DELAY_MS = 5_000L
 
 /**
+ * What the dispensing overlay shows for an order delivered by RabbitMQ. The order runs in the
+ * app-lifetime scope (not tied to a screen), so the overlay observes this holder.
+ */
+private sealed interface OrderDispenseUi {
+  data object Idle : OrderDispenseUi
+  data class Running(val quantity: Int) : OrderDispenseUi
+  data class Failed(val quantity: Int, val message: String?) : OrderDispenseUi
+}
+
+private val orderDispenseUi = MutableStateFlow<OrderDispenseUi>(OrderDispenseUi.Idle)
+
+/**
  * Handles one order delivered by RabbitMQ. Runs in the app-lifetime scope (not tied to this
- * screen) and reports errors with a Toast on the application context.
+ * screen) and publishes progress and errors to [orderDispenseUi].
  */
 private suspend fun processRabbitOrder(
   app: App,
@@ -104,6 +122,7 @@ private suspend fun processRabbitOrder(
     viewModel.fetchOrderInitial()
 
     app.dispenseService?.let { dispenseService ->
+      orderDispenseUi.value = OrderDispenseUi.Running(order.qty)
       val continueReturn = withContext(Dispatchers.IO) {
         try {
           dispenseService.sendToMachine(
@@ -115,6 +134,8 @@ private suspend fun processRabbitOrder(
           false
         }
       }
+      orderDispenseUi.value =
+        if (continueReturn) OrderDispenseUi.Idle else OrderDispenseUi.Failed(order.qty, null)
 
       if (continueReturn) {
         ApiRepository.updateOrderToReceive(order.id, order.presId)
@@ -126,8 +147,14 @@ private suspend fun processRabbitOrder(
       Log.e("Dispense", "Dispense service is not available")
     }
   } catch (e: Exception) {
-    Toast.makeText(app, parseExceptionMessage(e), Toast.LENGTH_SHORT).show()
+    orderDispenseUi.value = OrderDispenseUi.Failed(order.qty, parseExceptionMessage(e))
   }
+}
+
+private enum class OrderPane { Loading, Order, Scan }
+
+private class LastOrder {
+  var value: OrderModel? = null
 }
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -135,13 +162,13 @@ private suspend fun processRabbitOrder(
 fun HomeWrapperContent(
   context: Context,
   orderSharedViewModel: OrderViewModel,
-  authState: AuthState
+  authState: AuthState,
+  messenger: WsMessenger
 ) {
   val app = context.applicationContext as App
   val scope = rememberCoroutineScope()
   val viewModel = orderSharedViewModel
   var pullState by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
   val pullRefreshState = rememberPullRefreshState(
     refreshing = viewModel.isLoading,
     onRefresh = {
@@ -149,20 +176,6 @@ fun HomeWrapperContent(
       pullState = true
     }
   )
-
-//  var hour by remember { mutableIntStateOf(0) }
-//  var minute by remember { mutableIntStateOf(0) }
-//  var second by remember { mutableIntStateOf(0) }
-//
-//  LaunchedEffect(true) {
-//    while (true) {
-//      val now = LocalTime.now()
-//      hour = now.hour
-//      minute = now.minute
-//      second = now.second
-//      delay(1000L)
-//    }
-//  }
 
   // Register the queue consumer, retrying until it is registered. The loop stops when this
   // composable leaves; an already registered consumer stays registered (it is app-wide).
@@ -222,15 +235,8 @@ fun HomeWrapperContent(
 
   LaunchedEffect(viewModel.errorMessage) {
     if (viewModel.errorMessage.isNotEmpty()) {
-      Toast.makeText(context, viewModel.errorMessage, Toast.LENGTH_SHORT).show()
+      messenger.error(viewModel.errorMessage)
       viewModel.errorMessage = ""
-    }
-  }
-
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
     }
   }
 
@@ -255,142 +261,155 @@ fun HomeWrapperContent(
             } else {
               val errorJson = response.errorBody()?.string()
               val message = parseErrorMessage(response.code(), errorJson)
-              errorMessage = message
+              messenger.error(message)
             }
           } catch (e: Exception) {
-            errorMessage = parseExceptionMessage(e)
+            messenger.error(parseExceptionMessage(e))
           }
         }
       }
     }
   }
 
-  Box(
-    modifier = Modifier
-      .fillMaxSize()
-      .clip(
-        RoundedCornerShape(
-          topStart = RoundRadius.BorderRadius,
-          topEnd = RoundRadius.BorderRadius
-        )
-      )
-      .background(color = Colors.BlueGrey100)
-      .border(
-        width = 1.dp,
-        color = Color.Transparent,
-        shape = RoundedCornerShape(
-          topStart = RoundRadius.BorderRadius,
-          topEnd = RoundRadius.BorderRadius
-        )
-      )
-  ) {
-    if (viewModel.isLoading && viewModel.orderState == null && !pullState) {
-      Box(
-        modifier = Modifier
-          .fillMaxSize(),
-        contentAlignment = Alignment.Center
-      ) {
-        Column(
-          verticalArrangement = Arrangement.spacedBy(24.dp),
-          horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-          CircularProgressIndicator(
-            color = Colors.BluePrimary, strokeWidth = 3.dp, modifier = Modifier.size(36.dp)
-          )
-          Text(
-            stringResource(R.string.is_dispensing),
-            fontSize = 20.sp,
-            color = Colors.BluePrimary,
-            fontWeight = FontWeight.Medium,
-            fontFamily = ibmpiexsansthailooped
-          )
-        }
-      }
-    } else {
-      if (viewModel.orderState != null) {
-        Column(
+  val motion = WsTheme.motion
+  val lastOrder = remember { LastOrder() }
+  viewModel.orderState?.let { lastOrder.value = it }
+  val pane = when {
+    viewModel.isLoading && viewModel.orderState == null && !pullState -> OrderPane.Loading
+    viewModel.orderState != null -> OrderPane.Order
+    else -> OrderPane.Scan
+  }
+
+  Box(modifier = Modifier.fillMaxSize()) {
+    AnimatedContent(
+      targetState = pane,
+      modifier = Modifier.fillMaxSize(),
+      transitionSpec = {
+        fadeIn(motion.medium()) togetherWith fadeOut(motion.short())
+      },
+      label = "orderPane"
+    ) { target ->
+      when (target) {
+        OrderPane.Loading -> WsLoadingSkeleton(
+          count = 4,
           modifier = Modifier
             .fillMaxSize()
-            .pullRefresh(pullRefreshState)
-        ) {
-          viewModel.orderState?.let { state ->
-            PrescriptionHeader(state)
-            LazyColumn(
+            .padding(
+              horizontal = WsTheme.spacing.screenHorizontal,
+              vertical = WsTheme.spacing.md
+            )
+        )
+
+        OrderPane.Order -> {
+          val order = viewModel.orderState ?: lastOrder.value
+          if (order != null) {
+            val pending = remember(order) { order.order.filter { it.status != "complete" } }
+            Box(
               modifier = Modifier
                 .fillMaxSize()
-                .clip(
-                  RoundedCornerShape(
-                    topStart = RoundRadius.BorderRadius,
-                    topEnd = RoundRadius.BorderRadius
-                  )
-                ),
-              contentPadding = PaddingValues(6.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp)
+                .pullRefresh(pullRefreshState)
             ) {
-              itemsIndexed(
-                items = state.order.filter { it.status != "complete" }
-              ) { index, item ->
-                AnimatedCardItem(index, item)
+              LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                  horizontal = WsTheme.spacing.screenHorizontal,
+                  vertical = WsTheme.spacing.md
+                ),
+                verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+              ) {
+                item(key = "header") {
+                  PrescriptionHeader(order, Modifier.animateItem())
+                }
+                items(items = pending, key = { it.id }) { item ->
+                  AnimatedCardItem(
+                    index = pending.indexOf(item),
+                    item = item,
+                    modifier = Modifier.animateItem()
+                  )
+                }
               }
+              PullRefreshIndicator(
+                refreshing = viewModel.isLoading,
+                state = pullRefreshState,
+                modifier = Modifier.align(Alignment.TopCenter),
+                backgroundColor = MaterialTheme.colorScheme.surface,
+                contentColor = WsTheme.colors.brand,
+                scale = true,
+              )
             }
           }
         }
 
-        PullRefreshIndicator(
-          refreshing = viewModel.isLoading,
-          state = pullRefreshState,
-          modifier = Modifier.align(Alignment.TopCenter),
-          backgroundColor = Colors.BlueGrey120,
-          contentColor = Colors.BluePrimary,
-          scale = true,
-        )
-      } else {
-        Box(
-          modifier = Modifier
-            .fillMaxSize(),
-          contentAlignment = Alignment.Center
-        ) {
-          Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-          ) {
-            Image(
-              painter = painterResource(R.drawable.barcode_banner),
-              contentDescription = "ScanBanner",
-              modifier = Modifier
-                .width(320.dp)
-                .height(320.dp),
-              contentScale = ContentScale.Fit,
-            )
-            Text(
-              stringResource(R.string.scan_to_dispense),
-              fontSize = 24.sp,
-              color = Colors.BluePrimary,
-              fontWeight = FontWeight.Medium,
-              fontFamily = ibmpiexsansthailooped
-            )
-
-//            Row(
-//              modifier = Modifier,
-//              horizontalArrangement = Arrangement.Center,
-//              verticalAlignment = Alignment.CenterVertically
-//            ) {
-//              AnimatedCounter(count = hour / 10, style = MaterialTheme.typography.headlineLarge)
-//              AnimatedCounter(count = hour % 10, style = MaterialTheme.typography.headlineLarge)
-//
-//              Text(":", style = MaterialTheme.typography.headlineLarge)
-//
-//              AnimatedCounter(count = minute / 10, style = MaterialTheme.typography.headlineLarge)
-//              AnimatedCounter(count = minute % 10, style = MaterialTheme.typography.headlineLarge)
-//
-//              Text(":", style = MaterialTheme.typography.headlineLarge)
-//
-//              AnimatedCounter(count = second / 10, style = MaterialTheme.typography.headlineLarge)
-//              AnimatedCounter(count = second % 10, style = MaterialTheme.typography.headlineLarge)
-//            }
-          }
-        }
+        OrderPane.Scan -> ScanPrompt()
       }
+    }
+  }
+
+  val dispenseUi by orderDispenseUi.collectAsState()
+  val ui = dispenseUi
+  if (ui !is OrderDispenseUi.Idle) {
+    val quantity = when (ui) {
+      is OrderDispenseUi.Running -> ui.quantity
+      is OrderDispenseUi.Failed -> ui.quantity
+      OrderDispenseUi.Idle -> 0
+    }
+    DispensingOverlay(
+      service = app.dispenseService,
+      simulated = app.isSimulatedMachine,
+      subtitle = lastOrder.value?.patientName,
+      expectedQuantity = quantity,
+      failed = ui is OrderDispenseUi.Failed,
+      failureMessage = (ui as? OrderDispenseUi.Failed)?.message
+        ?: stringResource(R.string.ui1_dispense_failed_order),
+      onAcknowledge = { orderDispenseUi.value = OrderDispenseUi.Idle }
+    )
+  }
+}
+
+@Composable
+private fun ScanPrompt() {
+  val motion = WsTheme.motion
+  val floatY = if (motion.reduceMotion) {
+    0f
+  } else {
+    val transition = rememberInfiniteTransition(label = "scanBannerFloat")
+    val offset by transition.animateFloat(
+      initialValue = -6f,
+      targetValue = 6f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = motion.durationLong * 5, easing = motion.standard),
+        repeatMode = RepeatMode.Reverse
+      ),
+      label = "scanBannerOffset"
+    )
+    offset
+  }
+
+  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Column(
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm),
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      Image(
+        painter = painterResource(R.drawable.barcode_banner),
+        contentDescription = null,
+        modifier = Modifier
+          .size(280.dp)
+          .graphicsLayer { translationY = floatY.dp.toPx() },
+        contentScale = ContentScale.Fit,
+      )
+      Text(
+        text = stringResource(R.string.scan_to_dispense),
+        style = MaterialTheme.typography.titleLarge,
+        color = WsTheme.colors.brand,
+        textAlign = TextAlign.Center
+      )
+      Text(
+        text = stringResource(R.string.ui1_scan_hint),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+      )
     }
   }
 }

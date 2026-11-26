@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="ui4_stock_empty">ของหมด</string>
+  <string name="ui4_stock_low">ใกล้หมด</string>
+  <string name="ui4_stock_ok">มีของ</string>
+  <string name="ui4_stock_of">จาก %1$d</string>
+  <string name="ui4_min_max_label">ต่ำสุด %1$d / สูงสุด %2$d</string>
+  <string name="ui4_slot">ช่อง %1$d</string>
+  <string name="ui4_refill_summary_total">ทุกช่อง</string>
+  <string name="ui4_refill_summary_low">ใกล้หมดหรือหมด</string>
+  <string name="ui4_refill_current">สต็อกปัจจุบัน</string>
+  <string name="ui4_refill_new_qty">จำนวนใหม่</string>
+  <string name="ui4_refill_range">ช่วงที่กำหนด %1$d - %2$d</string>
+  <string name="ui4_refill_confirm">ยืนยันการเติมยา</string>
+  <string name="ui4_refill_no_match">ไม่พบยาที่ตรงกับคำค้นหา</string>
+  <string name="ui4_report_min_max_desc">ช่องที่สต็อกต่ำกว่าค่าต่ำสุดหรือเกินค่าสูงสุด</string>
+  <string name="ui4_report_table">ตาราง</string>
+  <string name="ui4_report_pdf">ตัวอย่าง PDF</string>
+  <string name="ui4_report_open_pdf">เปิด PDF</string>
+  <string name="ui4_report_below_min">ต่ำกว่าขั้นต่ำ</string>
+  <string name="ui4_report_above_max">เกินขั้นสูง</string>
+  <string name="ui4_report_within">อยู่ในช่วง</string>
+  <string name="ui4_report_status">สถานะ</string>
+  <string name="ui4_report_all_ok">ทุกช่องอยู่ในช่วงที่กำหนด</string>
+  <string name="ui4_settings_general">ทั่วไป</string>
+  <string name="ui4_settings_devices">อุปกรณ์และเครื่องมือ</string>
+  <string name="ui4_settings_language_hint">มีผลทันที</string>
+  <string name="ui4_console_vmc">VMC (ttyS1)</string>
+  <string name="ui4_console_rack">บอร์ดแร็ค (ttyS2)</string>
+  <string name="ui4_console_connected">เชื่อมต่อแล้ว</string>
+  <string name="ui4_console_step">ขั้นตอน</string>
+  <string name="ui4_console_log">บันทึกคำสั่ง</string>
+  <string name="ui4_console_log_empty">ยังไม่ได้ส่งคำสั่ง</string>
+  <string name="ui4_console_clear">ล้าง</string>
+  <string name="ui4_console_slot">ช่อง</string>
+  <string name="ui4_console_spring_test">ทดสอบสปริง</string>
+  <string name="ui4_console_dispense_test">ทดสอบจ่ายยา</string>
+  <string name="ui4_console_rack_door">แร็คและประตู</string>
+  <string name="ui4_console_lift">ลิฟต์</string>
+</resources>

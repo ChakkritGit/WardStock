@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the login, finger vein, user and machine management screens. Prefix: ui3_ -->
+<resources>
+  <!-- Login -->
+  <string name="ui3_login_welcome">เข้าสู่ระบบเพื่อเริ่มใช้งาน</string>
+  <string name="ui3_login_locked_badge">ล็อกชั่วคราว ลองใหม่ใน %1$d วินาที</string>
+  <string name="ui3_login_unlocked">ระบบถูกปลดล็อกแล้ว</string>
+  <string name="ui3_login_logo">โลโก้แอป</string>
+
+  <!-- Finger vein -->
+  <string name="ui3_fv_title">ยืนยันตัวตนด้วยลายนิ้วมือ</string>
+  <string name="ui3_fv_status_idle">ยังไม่เริ่มสแกน</string>
+  <string name="ui3_fv_status_waiting">รอวางนิ้ว</string>
+  <string name="ui3_fv_status_finger_down">ตรวจพบนิ้ว</string>
+  <string name="ui3_fv_status_success">สำเร็จ</string>
+  <string name="ui3_fv_status_failed">ไม่ตรงกัน</string>
+  <string name="ui3_fv_status_locked">ถูกล็อก</string>
+  <string name="ui3_fv_locked">ระบบถูกล็อก</string>
+  <string name="ui3_fv_scan_image">ภาพสแกนเส้นเลือด</string>
+  <string name="ui3_fv_scan_placeholder">เครื่องสแกนลายนิ้วมือ</string>
+  <string name="ui3_fv_step_place">วางนิ้ว</string>
+  <string name="ui3_fv_step_lift">ยกนิ้วขึ้น</string>
+  <string name="ui3_fv_step_again">วางนิ้วอีกครั้ง</string>
+  <string name="ui3_fv_user_id">รหัสผู้ใช้ (UID)</string>
+  <string name="ui3_fv_delete_user">ลบผู้ใช้</string>
+  <string name="ui3_fv_enroll">ลงทะเบียน</string>
+  <string name="ui3_fv_stop">หยุด</string>
+  <string name="ui3_fv_verify">ยืนยันตัวตน</string>
+  <string name="ui3_fv_controls">ทดสอบอุปกรณ์</string>
+  <string name="ui3_fv_log_title">บันทึกข้อความ</string>
+  <string name="ui3_fv_log_toggle">แสดงบันทึกข้อความ</string>
+
+  <!-- Lists -->
+  <string name="ui3_list_results">รายการ</string>
+  <string name="ui3_list_load_error">โหลดข้อมูลไม่สำเร็จ</string>
+  <string name="ui3_list_no_match">ไม่พบผลลัพธ์</string>
+  <string name="ui3_list_no_match_hint">ลองค้นหาด้วยคำอื่น</string>
+  <string name="ui3_user_open_details">เปิดรายละเอียด</string>
+
+  <!-- User form -->
+  <string name="ui3_user_section_photo">รูปภาพ</string>
+  <string name="ui3_user_section_account">ข้อมูลบัญชี</string>
+  <string name="ui3_user_section_role">สิทธิ์การใช้งาน</string>
+  <string name="ui3_user_section_biometrics">ลายนิ้วมือ</string>
+  <string name="ui3_user_photo_hint">แตะเพื่อเลือกรูป</string>
+  <string name="ui3_user_change_photo">เปลี่ยนรูป</string>
+
+  <!-- Machine form -->
+  <string name="ui3_machine_section_info">ข้อมูลเครื่อง</string>
+  <string name="ui3_machine_section_status">สถานะ</string>
+  <string name="ui3_machine_capacity_hint">กรอกตัวเลข 1 ถึง 180</string>
+  <string name="ui3_machine_delete_confirm">คุณต้องการลบเครื่องนี้หรือไม่?</string>
+
+  <!-- Fingerprint management -->
+  <string name="ui3_fp_description_label">คำอธิบาย (เช่น นิ้วชี้ขวา)</string>
+  <string name="ui3_fp_need_scan">กรุณาสแกนลายนิ้วมือและใส่คำอธิบาย</string>
+  <string name="ui3_fp_added">เพิ่มลายนิ้วมือสำเร็จ</string>
+  <string name="ui3_fp_user_missing">ไม่พบข้อมูลผู้ใช้</string>
+  <string name="ui3_fp_scanned">สแกนลายนิ้วมือสำเร็จแล้ว</string>
+  <string name="ui3_fp_empty">ยังไม่มีลายนิ้วมือ</string>
+  <string name="ui3_fp_limit_reached">ลงทะเบียนครบ 5 ลายนิ้วแล้ว</string>
+  <string name="ui3_fp_registered">ลงทะเบียนแล้ว</string>
+  <string name="ui3_fp_section_scan">สแกน</string>
+  <string name="ui3_fp_section_details">รายละเอียด</string>
+</resources>

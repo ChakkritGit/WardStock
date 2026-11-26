@@ -1,404 +1,237 @@
 package com.thanes.wardstock.ui.components.home
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.OrderItem
 import com.thanes.wardstock.data.models.OrderModel
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
-import kotlinx.coroutines.delay
+import com.thanes.wardstock.ui.designsystem.WsPreviewSurface
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsStatusBadge
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 
+private fun priorityTone(priority: Int): WsTone = when (priority) {
+  1 -> WsTone.Neutral
+  2 -> WsTone.Warning
+  else -> WsTone.Danger
+}
+
+private fun statusTone(status: String): WsTone = when (status) {
+  "pending" -> WsTone.Info
+  "receive" -> WsTone.Success
+  "error" -> WsTone.Danger
+  else -> WsTone.Neutral
+}
+
+/** One drug of the current prescription with its live dispensing status. */
 @Composable
-fun CardItem(index: Int, item: OrderItem, showShadow: Boolean = false) {
-  val shadowAlpha by animateFloatAsState(
-    targetValue = if (showShadow) 0.65f else 0f,
-    animationSpec = tween(
-      durationMillis = 700,
-      easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
-    ),
-    label = "shadowAlpha"
-  )
-
-  val shadowColor = when (item.drugPriority) {
-    1 -> Colors.BlueGrey40.copy(alpha = 0.65f)
-    2 -> Color(0xFFFFC107).copy(alpha = 0.65f)
-    else -> Color(0xFFE91E63).copy(alpha = 0.65f)
-  }
-
-  Card(
-    colors = CardDefaults.cardColors(containerColor = Colors.BlueGrey140),
-    modifier = Modifier
-      .fillMaxWidth()
-      .shadow(
-        elevation = if (showShadow) 12.dp else 0.dp,
-        shape = RoundedCornerShape(24.dp),
-        ambientColor = shadowColor.copy(alpha = shadowAlpha),
-        spotColor = shadowColor.copy(alpha = shadowAlpha)
-      ),
-    shape = RoundedCornerShape(24.dp)
+fun CardItem(
+  index: Int,
+  item: OrderItem,
+  showShadow: Boolean = false,
+  modifier: Modifier = Modifier
+) {
+  val motion = WsTheme.motion
+  WsCard(
+    modifier = modifier.fillMaxWidth(),
+    raised = showShadow,
+    contentPadding = PaddingValues(
+      horizontal = WsTheme.spacing.lg,
+      vertical = WsTheme.spacing.md
+    )
   ) {
     Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(
-          top = 15.dp,
-          end = 25.dp,
-          bottom = 15.dp,
-          start = 20.dp
-        ),
-      horizontalArrangement = Arrangement.SpaceBetween,
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md),
       verticalAlignment = Alignment.CenterVertically
     ) {
       Column(
-        horizontalAlignment = Alignment.Start,
-        modifier = Modifier.weight(1f)
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
       ) {
         Text(
-          text = "Drug: ${item.drugName}",
-          style = TextStyle(
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Medium,
-            color = Colors.BluePrimary,
-            fontFamily = ibmpiexsansthailooped
-          ),
-          maxLines = 1,
+          text = item.drugName,
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis
         )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
+        Text(
+          text = "${stringResource(R.string.quantity)}: ${item.qty} ${item.unit}",
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Row(
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs),
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Text(
-            text = "Quantity: ${item.qty} ${item.unit}",
-            style = TextStyle(
-              fontSize = 18.sp,
-              color = Colors.BlueSecondary,
-              fontFamily = ibmpiexsansthailooped
-            )
+          WsStatusBadge(
+            text = "${stringResource(R.string.position)}: ${item.position}",
+            tone = WsTone.Info
           )
-
-          Text(
-            text = "|",
-            style = TextStyle(
-              fontSize = 20.sp,
-              fontWeight = FontWeight.Bold,
-              color = Colors.BlueSecondary,
-              fontFamily = ibmpiexsansthailooped
-            )
-          )
-
-          Text(
-            text = "Position: ${item.position}",
-            style = TextStyle(
-              fontSize = 18.sp,
-              color = Colors.BlueSecondary,
-              fontFamily = ibmpiexsansthailooped
-            )
-          )
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Box(
-          modifier = Modifier
-            .background(
-              color = when (item.drugPriority) {
-                1 -> Colors.BlueGrey40
-                2 -> Color(0xFFFFC107)
-                else -> Color(0xFFE91E63)
-              },
-              shape = RoundedCornerShape(16.dp)
-            )
-            .border(
-              width = 1.5.dp,
-              color = when (item.drugPriority) {
-                1 -> Colors.BlueGrey40
-                2 -> Color(0xFFFFC107)
-                else -> Color(0xFFE91E63)
-              },
-              shape = RoundedCornerShape(16.dp)
-            )
-            .padding(vertical = 4.dp, horizontal = 8.dp)
-        ) {
-          Text(
-            text = when (item.drugPriority) {
-              1 -> "Normal"
-              2 -> "HAD"
-              else -> "Narcotic"
-            },
-            style = TextStyle(
-              fontSize = 18.sp,
-              color = when (item.drugPriority) {
-                1 -> Colors.BlueGrey100
-                2 -> Colors.black
-                else -> Colors.BlueGrey140
-              },
-              fontFamily = ibmpiexsansthailooped
-            )
+          WsStatusBadge(
+            text = stringResource(
+              when (item.drugPriority) {
+                1 -> R.string.normal_drug
+                2 -> R.string.Had_drug
+                else -> R.string.Narcotic_drug
+              }
+            ),
+            tone = priorityTone(item.drugPriority)
           )
         }
       }
 
-      Box(
-        modifier = Modifier.width(125.dp),
-        contentAlignment = Alignment.Center
-      ) {
-        when (item.status) {
-          "pending" -> {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(15.dp)
-            ) {
-              CircularProgressIndicator(
-                color = Color(0xFFFF9800), // Orange
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(32.dp)
-              )
-              Text(
-                text = "กำลังจัด",
-                style = TextStyle(
-                  fontSize = 20.sp,
-                  fontWeight = FontWeight.Medium,
-                  color = Colors.BlueGrey40,
-                  fontFamily = ibmpiexsansthailooped
-                )
-              )
-            }
-          }
+      AnimatedContent(
+        targetState = item.status,
+        transitionSpec = { fadeIn(motion.short()) togetherWith fadeOut(motion.short()) },
+        modifier = Modifier.width(132.dp),
+        contentAlignment = Alignment.Center,
+        label = "orderItemStatus"
+      ) { status ->
+        val tone = statusTone(status)
+        val tint = WsTheme.colors.text(tone)
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
+        ) {
+          when (status) {
+            "pending" -> CircularProgressIndicator(
+              color = WsTheme.colors.action,
+              strokeWidth = 3.dp,
+              modifier = Modifier.size(WsTheme.spacing.iconLg)
+            )
 
-          "receive" -> {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(15.dp)
-            ) {
-              Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = null,
-                tint = Color(0xFF009688),
-                modifier = Modifier.size(38.dp)
-              )
-              Text(
-                text = "จัดเสร็จแล้ว",
-                style = TextStyle(
-                  fontSize = 20.sp,
-                  fontWeight = FontWeight.Medium,
-                  color = Color(0xFF009688),
-                  fontFamily = ibmpiexsansthailooped
-                )
-              )
-            }
-          }
+            "receive" -> Icon(
+              Icons.Default.CheckCircle,
+              contentDescription = null,
+              tint = tint,
+              modifier = Modifier.size(WsTheme.spacing.iconLg)
+            )
 
-          "error" -> {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(15.dp)
-            ) {
-              Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = Color.Red,
-                modifier = Modifier.size(38.dp)
-              )
-              Text(
-                text = "ผิดพลาด",
-                style = TextStyle(
-                  fontSize = 20.sp,
-                  fontWeight = FontWeight.Medium,
-                  color = Color.Red,
-                  fontFamily = ibmpiexsansthailooped
-                )
-              )
-            }
-          }
-
-          else -> {
-            Text(
-              text = "รอจัด",
-              style = TextStyle(
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = Colors.BlueGrey40,
-                fontFamily = ibmpiexsansthailooped
-              )
+            "error" -> Icon(
+              Icons.Default.Warning,
+              contentDescription = null,
+              tint = tint,
+              modifier = Modifier.size(WsTheme.spacing.iconLg)
             )
           }
+          Text(
+            text = stringResource(
+              when (status) {
+                "pending" -> R.string.ui1_status_dispensing
+                "receive" -> R.string.ui1_status_done
+                "error" -> R.string.ui1_status_error
+                else -> R.string.ui1_status_waiting
+              }
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            color = tint,
+            textAlign = TextAlign.Center
+          )
         }
       }
     }
   }
 }
 
+/** [CardItem] that slides in after the cards above it. [modifier] is applied to the wrapper. */
 @Composable
-fun AnimatedCardItem(index: Int, item: OrderItem) {
-  var visible by remember { mutableStateOf(false) }
-  var animationFinished by remember { mutableStateOf(false) }
-
-  val animatedScale by animateFloatAsState(
-    targetValue = if (visible) 1f else 0.85f,
-    animationSpec = tween(
-      durationMillis = 800,
-      easing = FastOutSlowInEasing
-    ),
-    label = "scale"
-  )
-
-  val animatedAlpha by animateFloatAsState(
-    targetValue = if (visible) 1f else 0f,
-    animationSpec = tween(
-      durationMillis = 700,
-      easing = LinearOutSlowInEasing
-    ),
-    label = "alpha"
-  )
-
-  val animatedOffsetY by animateIntAsState(
-    targetValue = if (visible) 0 else 100,
-    animationSpec = tween(
-      durationMillis = 700,
-      easing = FastOutSlowInEasing
-    ),
-    label = "offsetY"
-  )
-
-  LaunchedEffect(Unit) {
-    delay(index * 150L)
-    visible = true
-
-    delay(700L)
-    animationFinished = true
-  }
-
-  Box(
-    modifier = Modifier
-      .padding(top = 4.dp, end = 12.dp, start = 12.dp)
-      .graphicsLayer {
-        scaleX = animatedScale
-        scaleY = animatedScale
-        alpha = animatedAlpha
-        translationY = animatedOffsetY.toFloat()
-      }
-  ) {
-    CardItem(index, item, showShadow = animationFinished)
+fun AnimatedCardItem(index: Int, item: OrderItem, modifier: Modifier = Modifier) {
+  StaggerIn(index = index, modifier = modifier, stepMillis = 80) {
+    CardItem(index, item, showShadow = false)
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrescriptionHeader(orderState: OrderModel) {
-  Column(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(16.dp),
-    horizontalAlignment = Alignment.Start
+fun PrescriptionHeader(orderState: OrderModel, modifier: Modifier = Modifier) {
+  WsCard(
+    modifier = modifier.fillMaxWidth(),
+    raised = true,
+    contentPadding = PaddingValues(
+      horizontal = WsTheme.spacing.lg,
+      vertical = WsTheme.spacing.md
+    )
   ) {
     Text(
       text = orderState.patientName,
-      style = TextStyle(
-        fontSize = 27.sp,
-        fontWeight = FontWeight.Medium,
-        fontFamily = ibmpiexsansthailooped,
-        color = Colors.BluePrimary
-      ),
+      style = MaterialTheme.typography.titleLarge,
+      color = WsTheme.colors.brand,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis
     )
-
-    Spacer(modifier = Modifier.height(6.dp))
-
     Text(
-      text = "No: ${orderState.id}",
-      style = TextStyle(
-        fontSize = 20.sp,
-        fontFamily = ibmpiexsansthailooped,
-        color = Colors.BlueGrey40
-      )
+      text = "${stringResource(R.string.ui1_label_order_no)}: ${orderState.id}",
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(top = WsTheme.spacing.xxs)
     )
-
-    Spacer(modifier = Modifier.height(4.dp))
-
-    Text(
-      text = "HN: ${orderState.hn}",
-      style = TextStyle(
-        fontSize = 20.sp,
-        fontFamily = ibmpiexsansthailooped,
-        color = Colors.BlueGrey40
+    FlowRow(
+      modifier = Modifier.padding(top = WsTheme.spacing.sm),
+      horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs),
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
+    ) {
+      WsStatusBadge(
+        text = "${stringResource(R.string.ui1_label_hn)}: ${orderState.hn}",
+        tone = WsTone.Info
       )
-    )
-
-    Spacer(modifier = Modifier.height(4.dp))
-
-    orderState.wardDesc?.let { ward ->
-      Text(
-        text = "Ward: $ward",
-        style = TextStyle(
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped,
-          color = Colors.BlueGrey40
+      orderState.wardDesc?.let { ward ->
+        WsStatusBadge(
+          text = "${stringResource(R.string.ui1_label_ward)}: $ward",
+          tone = WsTone.Neutral
         )
-      )
-      Spacer(modifier = Modifier.height(4.dp))
-    }
-
-    orderState.priorityDesc?.let { priority ->
-      Text(
-        text = "Priority: $priority",
-        style = TextStyle(
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped,
-          color = Colors.BlueGrey40
+      }
+      orderState.priorityDesc?.let { priority ->
+        WsStatusBadge(
+          text = "${stringResource(R.string.ui1_label_priority)}: $priority",
+          tone = WsTone.Warning
         )
-      )
-      Spacer(modifier = Modifier.height(4.dp))
+      }
     }
+  }
+}
 
-    HorizontalDivider(
-      modifier = Modifier.padding(vertical = 6.dp),
-      color = Colors.BlueGrey40
+@Preview(showBackground = true, widthDp = 640)
+@Composable
+private fun CardItemPreview() {
+  WsPreviewSurface {
+    val item = OrderItem(
+      id = "1", prescriptionId = "p1", drugId = "d1", drugName = "พาราเซตามอล 500 มก.",
+      qty = 2, unit = "เม็ด", drugLot = "L1", drugExpire = "2027-01-01", drugPriority = 2,
+      position = 12, machineId = "m1", status = "pending", comment = null,
+      createdAt = "", updatedAt = ""
     )
+    CardItem(0, item)
+    CardItem(1, item.copy(status = "receive"))
   }
 }

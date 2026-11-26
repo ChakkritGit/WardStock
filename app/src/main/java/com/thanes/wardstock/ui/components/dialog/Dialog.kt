@@ -5,75 +5,79 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.gif.GifDecoder
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.theme.WsTheme
 
+/** Blocking "please wait" dialog with an animated image. Cannot be dismissed by the user. */
 @Composable
 fun AlertDialogCustom(
   dialogTitle: String,
   dialogText: String,
   icon: Int,
 ) {
-  val imageLoader = ImageLoader.Builder(LocalContext.current)
-    .components {
-      add(GifDecoder.Factory())
-    }
-    .build()
+  val context = LocalContext.current
+  val imageLoader = remember(context) {
+    ImageLoader.Builder(context)
+      .components { add(GifDecoder.Factory()) }
+      .build()
+  }
 
-  AlertDialog(
-    containerColor = Colors.BlueGrey100,
-    icon = {
-      Surface(
-        modifier = Modifier
-          .clip(shape = CircleShape),
-        color = Colors.BlueGrey100
+  Dialog(
+    onDismissRequest = {},
+    properties = DialogProperties(
+      dismissOnBackPress = false,
+      dismissOnClickOutside = false,
+      usePlatformDefaultWidth = false
+    )
+  ) {
+    Surface(
+      modifier = Modifier
+        .padding(WsTheme.spacing.lg)
+        .widthIn(max = 520.dp)
+        .fillMaxWidth(),
+      shape = WsTheme.shapes.dialog,
+      color = MaterialTheme.colorScheme.surface,
+      shadowElevation = WsTheme.elevation.overlay
+    ) {
+      Column(
+        modifier = Modifier.padding(WsTheme.spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
       ) {
         AsyncImage(
           model = icon,
-          contentDescription = "Reading_gif",
+          contentDescription = null,
           imageLoader = imageLoader,
-          modifier = Modifier
-            .size(256.dp)
-            .padding(6.dp)
-        )
-      }
-    },
-    text = {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth(0.7f)
-      ) {
-        Text(
-          dialogTitle,
-          fontSize = 26.sp,
-          fontWeight = FontWeight.Bold,
-          fontFamily = ibmpiexsansthailooped
+          modifier = Modifier.size(200.dp)
         )
         Text(
-          dialogText,
-          fontSize = 22.sp,
-          fontFamily = ibmpiexsansthailooped
+          text = dialogTitle,
+          style = MaterialTheme.typography.headlineSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          textAlign = TextAlign.Center
+        )
+        Text(
+          text = dialogText,
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center
         )
       }
-    },
-    onDismissRequest = {},
-    confirmButton = {},
-    dismissButton = {}
-  )
+    }
+  }
 }

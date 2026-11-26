@@ -4,45 +4,31 @@ import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,23 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavHostController
-import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.AsyncImage
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.UserFingerprint
 import com.thanes.wardstock.data.repositories.ApiRepository
@@ -80,10 +59,19 @@ import com.thanes.wardstock.data.viewModel.UserViewModel
 import com.thanes.wardstock.navigation.Routes
 import com.thanes.wardstock.ui.components.loading.LoadingDialog
 import com.thanes.wardstock.ui.components.system.HideSystemControll
-import com.thanes.wardstock.ui.components.utils.GradientButton
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsButtonVariant
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsDialog
+import com.thanes.wardstock.ui.designsystem.components.WsDialogAction
+import com.thanes.wardstock.ui.designsystem.components.WsDropdownField
+import com.thanes.wardstock.ui.designsystem.components.WsIconButton
+import com.thanes.wardstock.ui.designsystem.components.WsIconButtonVariant
+import com.thanes.wardstock.ui.designsystem.components.WsMessenger
+import com.thanes.wardstock.ui.designsystem.components.WsTextField
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.delay
@@ -100,13 +88,16 @@ data class UserFormState(
   val biometrics: List<UserFingerprint>? = emptyList()
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val UserRoles =
+  listOf("SUPER", "SERVICE", "PHARMACIST", "PHARMACIST_ASSISTANCE", "HEAD_NURSE", "NURSE")
+
 @Composable
 fun UserFormScreen(
   context: Context,
   navController: NavHostController?,
   userSharedViewModel: UserViewModel?,
   fingerVeinViewModel: FingerVeinViewModel,
+  messenger: WsMessenger,
   initialData: UserFormState? = null,
   innerPadding: PaddingValues,
   isLoading: Boolean,
@@ -121,24 +112,25 @@ fun UserFormScreen(
   val focusRequesterUsername = remember { FocusRequester() }
   val focusRequesterPassword = remember { FocusRequester() }
   val keyboardController = LocalSoftwareKeyboardController.current
-  var passwordVisible by remember { mutableStateOf(false) }
   var showDeleteDialog by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
   var isRemoving by remember { mutableStateOf(false) }
+  var submitted by remember { mutableStateOf(false) }
   val deleteMessage = stringResource(R.string.delete)
   val successMessage = stringResource(R.string.successfully)
+  val completeField = stringResource(R.string.complete_field)
+  val isCreate = initialData == null
 
   val scope = rememberCoroutineScope()
 
   val pickMedia =
     rememberLauncherForActivityResult(contract = ActivityResultContracts.GetContent()) { uri ->
-    if (uri != null) {
-      selectedImageUri = uri
-      Log.d("PhotoPicker", "Selected URI: $uri")
-    } else {
-      Log.d("PhotoPicker", "No media selected")
+      if (uri != null) {
+        selectedImageUri = uri
+        Log.d("PhotoPicker", "Selected URI: $uri")
+      } else {
+        Log.d("PhotoPicker", "No media selected")
+      }
     }
-  }
 
   fun removeUser() {
     if (isRemoving) return
@@ -156,511 +148,324 @@ fun UserFormScreen(
             fingerVeinViewModel.deleteUser(userId)
             fingerVeinViewModel.reloadAllBiometrics()
           }
-          errorMessage = deleteMessage + successMessage
+          ManageFlash.post(deleteMessage + successMessage)
           userSharedViewModel?.fetchUser()
           navController?.popBackStack()
         } else {
           val errorJson = response.errorBody()?.string()
           val message = parseErrorMessage(response.code(), errorJson)
-          errorMessage = message
+          messenger.error(message)
         }
       } catch (e: Exception) {
-        errorMessage = parseExceptionMessage(e)
+        messenger.error(parseExceptionMessage(e))
       } finally {
         isRemoving = false
       }
     }
   }
 
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
+  fun missing(value: String): String? =
+    if (submitted && isCreate && value.isBlank()) completeField else null
 
   Column(
     modifier = Modifier
       .padding(innerPadding)
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    Box(
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(450.dp)
-    ) {
+    BoxWithConstraints(modifier = Modifier.weight(1f)) {
+      val wide = maxWidth >= 840.dp
+
+      val photoSection: @Composable (Modifier) -> Unit = { modifier ->
+        UserPhotoCard(
+          modifier = modifier,
+          imageModel = selectedImageUri ?: initialData?.imageUri,
+          error = submitted && isCreate && selectedImageUri == null,
+          errorText = completeField,
+          onPick = { pickMedia.launch("image/*") }
+        )
+      }
+
+      val fieldsSection: @Composable (Modifier) -> Unit = { modifier ->
+        Column(
+          modifier = modifier,
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+        ) {
+          FormSection(title = stringResource(R.string.ui3_user_section_account)) {
+            WsTextField(
+              value = display,
+              onValueChange = { display = it },
+              modifier = Modifier.fillMaxWidth(),
+              label = stringResource(R.string.display_name),
+              leadingIcon = ImageVector.vectorResource(R.drawable.badge_24px),
+              errorText = missing(display),
+              keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
+              keyboardActions = KeyboardActions(onNext = { focusRequesterUsername.requestFocus() })
+            )
+
+            WsTextField(
+              value = username,
+              onValueChange = { username = it },
+              modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequesterUsername),
+              label = stringResource(R.string.username_field),
+              leadingIcon = ImageVector.vectorResource(R.drawable.person_24px),
+              errorText = missing(username),
+              keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
+              keyboardActions = KeyboardActions(onNext = {
+                // The password field only exists when creating a user.
+                if (showPasswordField) focusRequesterPassword.requestFocus()
+                else keyboardController?.hide()
+              })
+            )
+
+            if (showPasswordField) {
+              WsTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .focusRequester(focusRequesterPassword),
+                label = stringResource(R.string.password_field),
+                leadingIcon = ImageVector.vectorResource(R.drawable.lock_24px),
+                isPassword = true,
+                errorText = missing(password),
+                keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { keyboardController?.hide() })
+              )
+            }
+          }
+
+          FormSection(title = stringResource(R.string.ui3_user_section_role)) {
+            WsDropdownField(
+              selected = role.ifBlank { null },
+              options = UserRoles,
+              onSelected = { role = it },
+              optionLabel = { it },
+              modifier = Modifier.fillMaxWidth(),
+              label = stringResource(R.string.user_role),
+              leadingIcon = ImageVector.vectorResource(R.drawable.shield_toggle_24px),
+              errorText = missing(role)
+            )
+          }
+
+          if (initialData != null) {
+            FormSection(title = stringResource(R.string.ui3_user_section_biometrics)) {
+              WsButton(
+                text = stringResource(R.string.add_finger_vein),
+                onClick = {
+                  userSharedViewModel?.setUserFingerprintList(initialData.biometrics)
+                  userSharedViewModel?.setUserId(initialData.userId)
+                  navController?.navigate(Routes.ManageFingerprint.route)
+                },
+                variant = WsButtonVariant.Secondary,
+                leadingIcon = ImageVector.vectorResource(R.drawable.fingerprint_24px),
+                enabled = username.isNotBlank(),
+                fullWidth = true
+              )
+            }
+
+            WsButton(
+              text = stringResource(R.string.delete_user),
+              onClick = { showDeleteDialog = true },
+              variant = WsButtonVariant.Danger,
+              fullWidth = true
+            )
+          }
+        }
+      }
+
       Box(
         modifier = Modifier
           .fillMaxSize()
-          .clip(RoundedCornerShape((RoundRadius.Large)))
-          .background(Colors.BlueGrey100)
-          .border(2.dp, Colors.BlueGrey80, RoundedCornerShape((RoundRadius.Large)))
-          .clickable {
-            pickMedia.launch("image/*")
-          }, contentAlignment = Alignment.Center
+          .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter
       ) {
-        val imagePainter = rememberAsyncImagePainter(selectedImageUri ?: initialData?.imageUri)
-
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape((RoundRadius.Large)))
-            .background(Colors.BlueGrey100)
-            .border(2.dp, Colors.BlueGrey80, RoundedCornerShape((RoundRadius.Large)))
-            .clickable {
-              pickMedia.launch("image/*")
-            }, contentAlignment = Alignment.Center
-        ) {
-          if (selectedImageUri != null || initialData?.imageUri != null) {
-            Image(
-              painter = imagePainter,
-              contentDescription = null,
-              modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape((RoundRadius.Large))),
-              contentScale = ContentScale.Crop
-            )
-          } else {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              Icon(
-                painter = painterResource(R.drawable.account_circle_24px),
-                contentDescription = "account_circle_24px",
-                tint = Colors.BlueGrey40,
-                modifier = Modifier.size(48.dp)
-              )
-              Text(
-                text = stringResource(R.string.add_image),
-                fontSize = 18.sp,
-                color = Colors.BlueGrey40,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium
-              )
-            }
+        if (wide) {
+          Row(
+            modifier = Modifier
+              .widthIn(max = 1040.dp)
+              .fillMaxWidth()
+              .padding(
+                horizontal = WsTheme.spacing.screenHorizontal,
+                vertical = WsTheme.spacing.md
+              ),
+            horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+          ) {
+            photoSection(Modifier.weight(0.8f))
+            fieldsSection(Modifier.weight(1.2f))
+          }
+        } else {
+          Column(
+            modifier = Modifier
+              .widthIn(max = 640.dp)
+              .fillMaxWidth()
+              .padding(
+                horizontal = WsTheme.spacing.screenHorizontal,
+                vertical = WsTheme.spacing.md
+              ),
+            verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+          ) {
+            photoSection(Modifier.fillMaxWidth())
+            fieldsSection(Modifier.fillMaxWidth())
           }
         }
       }
+    }
 
+    Surface(
+      color = MaterialTheme.colorScheme.surface,
+      shadowElevation = WsTheme.elevation.raised
+    ) {
       Box(
         modifier = Modifier
-          .padding(12.dp)
-          .align(Alignment.BottomEnd)
-      ) {
-        Box(
-          modifier = Modifier
-            .size(64.dp)
-            .clip(RoundedCornerShape((RoundRadius.Large)))
-            .background(Colors.BlueSecondary)
-            .clickable {
-              pickMedia.launch("image/*")
-            }, contentAlignment = Alignment.Center
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.add_24px),
-            contentDescription = "add_24px",
-            tint = Colors.BlueGrey100,
-            modifier = Modifier.size(32.dp)
-          )
-        }
-      }
-    }
-
-    Spacer(modifier = Modifier.height(32.dp))
-
-    Column(
-      modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-      OutlinedTextField(
-        value = display,
-        onValueChange = { display = it },
-        label = { Text(stringResource(R.string.display_name)) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RoundRadius.Large),
-        textStyle = TextStyle(fontSize = 20.sp),
-        leadingIcon = {
-          Icon(
-            painter = painterResource(R.drawable.badge_24px),
-            contentDescription = "User Icon",
-            tint = Colors.BlueGrey40,
-            modifier = Modifier.size(32.dp),
-          )
-        },
-        singleLine = true,
-        maxLines = 1,
-        keyboardOptions = KeyboardOptions.Default.copy(
-          imeAction = ImeAction.Next
-        ),
-        keyboardActions = KeyboardActions(
-          onNext = {
-            focusRequesterUsername.requestFocus()
-          }),
-        colors = TextFieldDefaults.colors(
-          focusedTextColor = Colors.BlueSecondary,
-          focusedIndicatorColor = Colors.BlueSecondary,
-          unfocusedIndicatorColor = Colors.BlueSecondary.copy(alpha = 0.3f),
-          focusedLabelColor = Colors.BlueSecondary,
-          unfocusedLabelColor = Colors.BlueGrey40,
-          cursorColor = Colors.BlueSecondary,
-          focusedContainerColor = Color.Transparent,
-          unfocusedContainerColor = Color.Transparent,
-          disabledContainerColor = Color.Transparent,
-          errorContainerColor = Color.Transparent,
-          focusedLeadingIconColor = Colors.BlueSecondary
-        )
-      )
-
-      OutlinedTextField(
-        value = username,
-        onValueChange = { username = it },
-        label = { Text(stringResource(R.string.username_field)) },
-        modifier = Modifier
           .fillMaxWidth()
-          .focusRequester(focusRequesterUsername),
-        shape = RoundedCornerShape(RoundRadius.Large),
-        leadingIcon = {
-          Icon(
-            painter = painterResource(R.drawable.person_24px),
-            contentDescription = "User Icon",
-            tint = Colors.BlueGrey40,
-            modifier = Modifier.size(32.dp)
-          )
-        },
-        singleLine = true,
-        maxLines = 1,
-        keyboardOptions = KeyboardOptions.Default.copy(
-          imeAction = ImeAction.Next
-        ),
-        keyboardActions = KeyboardActions(
-          onNext = {
-            focusRequesterPassword.requestFocus()
-          }),
-        colors = TextFieldDefaults.colors(
-          focusedTextColor = Colors.BlueSecondary,
-          focusedIndicatorColor = Colors.BlueSecondary,
-          unfocusedIndicatorColor = Colors.BlueSecondary.copy(alpha = 0.3f),
-          focusedLabelColor = Colors.BlueSecondary,
-          unfocusedLabelColor = Colors.BlueGrey40,
-          cursorColor = Colors.BlueSecondary,
-          focusedContainerColor = Color.Transparent,
-          unfocusedContainerColor = Color.Transparent,
-          disabledContainerColor = Color.Transparent,
-          errorContainerColor = Color.Transparent,
-          focusedLeadingIconColor = Colors.BlueSecondary
-        )
-      )
-
-      if (showPasswordField) {
-        OutlinedTextField(
-          value = password,
-          onValueChange = { password = it },
-          label = { Text(stringResource(R.string.password_field)) },
-          modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequesterPassword),
-          shape = RoundedCornerShape(RoundRadius.Large),
-          visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-          leadingIcon = {
-            Icon(
-              painter = painterResource(R.drawable.lock_24px),
-              contentDescription = "Password Icon",
-              tint = Colors.BlueGrey40,
-              modifier = Modifier.size(32.dp)
-            )
-          },
-          trailingIcon = {
-            IconButton(
-              onClick = { passwordVisible = !passwordVisible },
-              modifier = Modifier.padding(end = 4.dp)
-            ) {
-              Icon(
-                painter = painterResource(
-                  if (!passwordVisible) R.drawable.visibility_24px else R.drawable.visibility_off_24px
-                ),
-                contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                tint = Colors.BlueGrey40,
-                modifier = Modifier.size(32.dp)
+          .padding(
+            horizontal = WsTheme.spacing.screenHorizontal,
+            vertical = WsTheme.spacing.sm
+          ),
+        contentAlignment = Alignment.Center
+      ) {
+        WsButton(
+          text = stringResource(if (isCreate) R.string.submit else R.string.update),
+          onClick = {
+            submitted = true
+            scope.launch {
+              onSubmit(
+                UserFormState(
+                  imageUri = selectedImageUri,
+                  username = username,
+                  password = password,
+                  display = display,
+                  role = role
+                ), selectedImageUri
               )
             }
           },
-          singleLine = true,
-          maxLines = 1,
-          keyboardOptions = KeyboardOptions.Default.copy(
-            imeAction = ImeAction.Next
-          ),
-          keyboardActions = KeyboardActions(
-            onNext = {
-              keyboardController?.hide()
-            }),
-          colors = TextFieldDefaults.colors(
-            focusedTextColor = Colors.BlueSecondary,
-            focusedIndicatorColor = Colors.BlueSecondary,
-            unfocusedIndicatorColor = Colors.BlueSecondary.copy(alpha = 0.3f),
-            focusedLabelColor = Colors.BlueSecondary,
-            unfocusedLabelColor = Colors.BlueGrey40,
-            cursorColor = Colors.BlueSecondary,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            errorContainerColor = Color.Transparent,
-            focusedLeadingIconColor = Colors.BlueSecondary
-          )
-        )
-      }
-
-      var expanded by remember { mutableStateOf(false) }
-      val roles =
-        listOf("SUPER", "SERVICE", "PHARMACIST", "PHARMACIST_ASSISTANCE", "HEAD_NURSE", "NURSE")
-
-      ExposedDropdownMenuBox(
-        expanded = expanded, onExpandedChange = { expanded = !expanded }) {
-        OutlinedTextField(
-          value = role,
-          onValueChange = {},
-          readOnly = true,
-          label = { Text(stringResource(R.string.user_role)) },
-          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-          modifier = Modifier
-            .fillMaxWidth()
-            .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
-          leadingIcon = {
-            Icon(
-              painter = painterResource(R.drawable.shield_toggle_24px),
-              contentDescription = "User Icon",
-              tint = Colors.BlueGrey40,
-              modifier = Modifier.size(32.dp)
-            )
-          },
-          shape = RoundedCornerShape(RoundRadius.Large),
-          colors = TextFieldDefaults.colors(
-            focusedTextColor = Colors.BlueSecondary,
-            focusedIndicatorColor = Colors.BlueSecondary,
-            unfocusedIndicatorColor = Colors.BlueSecondary.copy(alpha = 0.3f),
-            focusedLabelColor = Colors.BlueSecondary,
-            unfocusedLabelColor = Colors.BlueGrey40,
-            cursorColor = Colors.BlueSecondary,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            errorContainerColor = Color.Transparent,
-            focusedLeadingIconColor = Colors.BlueSecondary
-          )
-        )
-        ExposedDropdownMenu(
-          expanded = expanded,
-          onDismissRequest = { expanded = false },
-          shadowElevation = 6.dp,
-          modifier = Modifier.background(
-            Colors.BlueGrey100
-          ),
-          shape = RoundedCornerShape(RoundRadius.Large),
-        ) {
-          roles.forEach { option ->
-            DropdownMenuItem(text = { Text(option) }, onClick = {
-              role = option
-              expanded = false
-            })
-          }
-        }
-      }
-
-      if (initialData != null) {
-        Column(
-          modifier = Modifier
-            .fillMaxWidth(),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-          GradientButton(
-            onClick = {
-              userSharedViewModel?.setUserFingerprintList(initialData.biometrics)
-              userSharedViewModel?.setUserId(initialData.userId)
-              navController?.navigate(Routes.ManageFingerprint.route)
-            },
-            shape = RoundedCornerShape(RoundRadius.Medium),
-            gradient = Brush.verticalGradient(
-              colors = listOf(
-                Color.Transparent,
-                Color.Transparent
-              ),
-            ),
-            enabled = username.isNotBlank(),
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(56.dp)
-              .border(
-                1.dp,
-                Colors.BlueSecondary.copy(if (username.isNotBlank()) 1f else 0.5f),
-                RoundedCornerShape(RoundRadius.Medium)
-              ),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                painter = painterResource(id = R.drawable.fingerprint_24px),
-                contentDescription = "fingerprint_24px",
-                tint = Colors.BlueSecondary
-              )
-              Spacer(modifier = Modifier.width(4.dp))
-              Text(
-                stringResource(R.string.add_finger_vein),
-                fontFamily = ibmpiexsansthailooped,
-                fontWeight = FontWeight.Medium,
-                color = Colors.BlueSecondary,
-                fontSize = 20.sp,
-              )
-            }
-          }
-        }
-      }
-    }
-
-    Spacer(modifier = Modifier.height(40.dp))
-
-    GradientButton(
-      onClick = {
-        scope.launch {
-          onSubmit(
-            UserFormState(
-              imageUri = selectedImageUri,
-              username = username,
-              password = password,
-              display = display,
-              role = role
-            ), selectedImageUri
-          )
-        }
-      },
-      shape = RoundedCornerShape(RoundRadius.Medium),
-      modifier = Modifier
-        .fillMaxWidth()
-        .height(56.dp),
-      enabled = !isLoading
-    ) {
-      if (isLoading) {
-        CircularProgressIndicator(
-          color = Colors.BlueGrey100, strokeWidth = 2.dp, modifier = Modifier.size(24.dp)
-        )
-      } else {
-        Text(
-          stringResource(if (initialData == null) R.string.submit else R.string.update),
-          fontSize = 20.sp,
-          fontWeight = FontWeight.Bold,
-          color = Colors.BlueGrey100
+          modifier = Modifier.widthIn(max = 640.dp),
+          size = WsButtonSize.Large,
+          fullWidth = true,
+          loading = isLoading
         )
       }
     }
+  }
 
-    LaunchedEffect(showDeleteDialog) {
-      if (showDeleteDialog) {
-        delay(20)
-        (context as? Activity)?.let { activity ->
-          HideSystemControll.manageSystemBars(activity, true)
-        }
-      }
-    }
-
-    if (initialData != null) {
-      Spacer(modifier = Modifier.height(16.dp))
-
-      GradientButton(
-        onClick = { showDeleteDialog = true },
-        shape = RoundedCornerShape(RoundRadius.Medium),
-        gradient = Brush.verticalGradient(
-          colors = listOf(Colors.BlueGrey100, Colors.BlueGrey100),
-        ),
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(56.dp)
-      ) {
-        Text(
-          stringResource(R.string.delete_user),
-          color = Color(0xFFD32F2F),
-          fontWeight = FontWeight.Medium,
-          fontSize = 20.sp
-        )
-      }
-    }
-
-    LoadingDialog(isRemoving = isRemoving)
-
+  LaunchedEffect(showDeleteDialog) {
     if (showDeleteDialog) {
-      AlertDialog(
-        properties = DialogProperties(
-          dismissOnBackPress = true, dismissOnClickOutside = true, usePlatformDefaultWidth = true
-        ), icon = {
-          Surface(
-            modifier = Modifier.clip(CircleShape), color = Color(0xFFD32F2F).copy(alpha = 0.3f)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.delete_24px),
-              contentDescription = "delete_user",
-              modifier = Modifier
-                .size(56.dp)
-                .padding(6.dp),
-              tint = Color(0xFFD32F2F)
-            )
-          }
-        }, text = {
-          Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(0.7f)
-          ) {
-            Text(
-              text = stringResource(R.string.delete_user),
-              fontSize = 24.sp,
-              fontWeight = FontWeight.Bold,
-              fontFamily = ibmpiexsansthailooped
-            )
-            Text(
-              text = stringResource(R.string.confirm_delete_desc),
-              fontSize = 20.sp,
-              fontFamily = ibmpiexsansthailooped
-            )
-          }
-        }, onDismissRequest = {
-          showDeleteDialog = false
-        }, confirmButton = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GradientButton(
-              onClick = {
-                removeUser()
-                showDeleteDialog = false
-              },
-              text = stringResource(R.string.delete),
-              fontWeight = FontWeight.Medium,
-              shape = RoundedCornerShape(RoundRadius.Medium),
-              textSize = 20.sp,
-              modifier = Modifier
-                .fillMaxWidth(0.7f)
-                .height(56.dp),
-              gradient = Brush.verticalGradient(
-                colors = listOf(Color(0xFFD32F2F), Color(0xFFB71C1C))
-              )
-            )
+      delay(20)
+      (context as? Activity)?.let { activity ->
+        HideSystemControll.manageSystemBars(activity, true)
+      }
+    }
+  }
 
-            GradientButton(
-              onClick = {
-                showDeleteDialog = false
-              },
-              shape = RoundedCornerShape(RoundRadius.Medium),
-              gradient = Brush.verticalGradient(
-                colors = listOf(Colors.BlueGrey80, Colors.BlueGrey80),
-              ),
-              modifier = Modifier
-                .fillMaxWidth(0.7f)
-                .height(56.dp)
-            ) {
-              Text(
-                stringResource(R.string.cancel), color = Colors.BlueSecondary, fontSize = 20.sp
-              )
-            }
-          }
-        }, dismissButton = {}, containerColor = Colors.BlueGrey100
+  LoadingDialog(isRemoving = isRemoving)
+
+  if (showDeleteDialog) {
+    WsDialog(
+      onDismissRequest = { showDeleteDialog = false },
+      title = stringResource(R.string.delete_user),
+      body = stringResource(R.string.confirm_delete_desc),
+      tone = WsTone.Danger,
+      primaryAction = WsDialogAction(
+        label = stringResource(R.string.delete),
+        onClick = {
+          removeUser()
+          showDeleteDialog = false
+        }
+      ),
+      secondaryAction = WsDialogAction(
+        label = stringResource(R.string.cancel),
+        onClick = { showDeleteDialog = false }
       )
+    )
+  }
+}
+
+@Composable
+private fun FormSection(
+  title: String,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  WsCard(modifier = modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface
+      )
+      content()
+    }
+  }
+}
+
+@Composable
+private fun UserPhotoCard(
+  imageModel: Any?,
+  error: Boolean,
+  errorText: String,
+  onPick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val scheme = MaterialTheme.colorScheme
+  FormSection(title = stringResource(R.string.ui3_user_section_photo), modifier = modifier) {
+    Column(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
+    ) {
+      Box(
+        modifier = Modifier
+          .size(220.dp)
+          .clip(WsTheme.shapes.card)
+          .background(scheme.surfaceVariant)
+          .clickable(onClick = onPick)
+      ) {
+        Column(
+          modifier = Modifier.align(Alignment.Center),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs)
+        ) {
+          Icon(
+            imageVector = ImageVector.vectorResource(R.drawable.account_circle_24px),
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(WsTheme.spacing.iconXl)
+          )
+          Text(
+            text = stringResource(R.string.add_image),
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+          )
+        }
+        if (imageModel != null) {
+          AsyncImage(
+            model = imageModel,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+          )
+        }
+        WsIconButton(
+          icon = Icons.Default.Edit,
+          contentDescription = stringResource(R.string.ui3_user_change_photo),
+          onClick = onPick,
+          variant = WsIconButtonVariant.Filled,
+          modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(WsTheme.spacing.xs)
+        )
+      }
+      if (error) {
+        Text(
+          text = errorText,
+          style = MaterialTheme.typography.bodyMedium,
+          color = WsTheme.colors.dangerText
+        )
+      }
     }
   }
 }

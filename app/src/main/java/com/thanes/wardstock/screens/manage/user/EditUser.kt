@@ -1,9 +1,6 @@
 package com.thanes.wardstock.screens.manage.user
 
-import android.widget.Toast
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,8 +15,9 @@ import com.thanes.wardstock.data.repositories.ApiRepository
 import com.thanes.wardstock.data.viewModel.FingerVeinViewModel
 import com.thanes.wardstock.data.viewModel.UserViewModel
 import com.thanes.wardstock.services.upload.uriToMultipartBodyPart
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
 import com.thanes.wardstock.utils.ImageUrl
 import com.thanes.wardstock.utils.parseErrorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
@@ -33,22 +31,16 @@ fun EditUser(
   var canClick by remember { mutableStateOf(true) }
   val context = LocalContext.current
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf("") }
+  val messenger = rememberWsMessenger()
   val successMessage = stringResource(R.string.successfully)
 
   val user = userSharedViewModel.selectedUser
 
-  LaunchedEffect(errorMessage) {
-    if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-      errorMessage = ""
-    }
-  }
-
-  Scaffold(
+  WsScaffold(
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.edit),
+        subtitle = user?.display,
         onBack = {
           if (canClick) {
             canClick = false
@@ -59,7 +51,7 @@ fun EditUser(
         }
       )
     },
-    containerColor = Colors.BlueGrey100
+    messenger = messenger
   ) { innerPadding ->
     if (user != null) {
       UserFormScreen(
@@ -67,6 +59,7 @@ fun EditUser(
         navController = navController,
         userSharedViewModel = userSharedViewModel,
         fingerVeinViewModel = fingerVeinViewModel,
+        messenger = messenger,
         innerPadding = innerPadding,
         isLoading = isLoading,
         initialData = UserFormState(
@@ -105,7 +98,7 @@ fun EditUser(
             }
 
             return@UserFormScreen if (response.isSuccessful) {
-              errorMessage = successMessage
+              ManageFlash.post(successMessage)
               userSharedViewModel.fetchUser()
               fingerVeinViewModel.reloadAllBiometrics()
               navController.popBackStack()
@@ -113,11 +106,11 @@ fun EditUser(
             } else {
               val errorJson = response.errorBody()?.string()
               val message = parseErrorMessage(response.code(), errorJson)
-              errorMessage = message
+              messenger.error(message)
               false
             }
           } catch (e: Exception) {
-            errorMessage = parseExceptionMessage(e)
+            messenger.error(parseExceptionMessage(e))
             false
           } finally {
             isLoading = false

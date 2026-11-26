@@ -1,10 +1,8 @@
 package com.thanes.wardstock.ui.components.appbar
 
-//import com.thanes.wardstock.data.viewModel.MachineStatusViewModel
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,16 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,33 +32,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
+import com.thanes.wardstock.App
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.viewModel.AuthState
 import com.thanes.wardstock.data.viewModel.AuthViewModel
 import com.thanes.wardstock.data.viewModel.OrderViewModel
 import com.thanes.wardstock.navigation.Routes
+import com.thanes.wardstock.screens.home.LiveClock
+import com.thanes.wardstock.screens.home.rememberMinuteClock
 import com.thanes.wardstock.ui.components.system.HideSystemControll
-import com.thanes.wardstock.ui.components.utils.GradientButton
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.components.WsDialog
+import com.thanes.wardstock.ui.designsystem.components.WsDialogAction
+import com.thanes.wardstock.ui.designsystem.components.WsIconButton
+import com.thanes.wardstock.ui.designsystem.components.WsMessenger
+import com.thanes.wardstock.ui.designsystem.components.WsStatusBadge
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.ImageUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 fun getGreetingMessage(): Int {
   val hour = LocalDateTime.now().hour
@@ -73,7 +74,7 @@ fun getGreetingMessage(): Int {
   }
 }
 
-@SuppressLint("CoroutineCreationDuringComposition")
+/** Hero header of the Home screen: user, greeting, live clock and logout. */
 @Composable
 fun HomeAppBar(
   navController: NavHostController,
@@ -81,27 +82,26 @@ fun HomeAppBar(
   authState: AuthState,
   authViewModel: AuthViewModel,
   orderSharedViewModel: OrderViewModel,
-//  machineStatusViewModel: MachineStatusViewModel
+  messenger: WsMessenger
 ) {
+  val colors = WsTheme.colors
   val scope = rememberCoroutineScope()
   var greetingMessage by remember { mutableIntStateOf(getGreetingMessage()) }
   var openAlertDialog by remember { mutableStateOf(false) }
   val isOrderActive = orderSharedViewModel.orderState != null
-  var alertMessage by remember { mutableStateOf("") }
   val waitForDispenseMessage = stringResource(R.string.wait_for_dispensing)
   val userData = authState.userData
-  val contextTwo = LocalContext.current
-//  val machineStatus by machineStatusViewModel.machineStatus.collectAsStateWithLifecycle()
-//
-//  DisposableEffect(machineStatusViewModel) {
-//    Log.d("HomeAppBar", "Composable is mounted. Starting status polling.")
-//    machineStatusViewModel.startPollingMachineStatus()
-//
-//    onDispose {
-//      Log.d("HomeAppBar", "Composable is unmounted. Stopping status polling.")
-//      machineStatusViewModel.stopPollingMachineStatus()
-//    }
-//  }
+  val app = context.applicationContext as App
+  val now by rememberMinuteClock()
+  val locale = LocalConfiguration.current.locales[0]
+  val dateText = remember(now.toLocalDate(), locale) {
+    now.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+  }
+  val logoutAlpha by animateFloatAsState(
+    targetValue = if (isOrderActive) 0.5f else 1f,
+    animationSpec = WsTheme.motion.short(),
+    label = "logoutAlpha"
+  )
 
   LaunchedEffect(Unit) {
     while (true) {
@@ -119,203 +119,119 @@ fun HomeAppBar(
     }
   }
 
-  LaunchedEffect(alertMessage) {
-    if (alertMessage.isNotEmpty()) {
-      Toast.makeText(context, alertMessage, Toast.LENGTH_SHORT).show()
-      alertMessage = ""
-    }
-  }
-
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .background(
+        colors.heroGradient,
+        RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+      )
+      .padding(
+        horizontal = WsTheme.spacing.screenHorizontal,
+        vertical = WsTheme.spacing.md
+      ),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
+  ) {
+    Box(
+      contentAlignment = Alignment.Center,
       modifier = Modifier
-        .fillMaxWidth()
-        .padding(16.dp)
+        .size(68.dp)
+        .background(colors.onBrand.copy(alpha = 0.16f), CircleShape)
+        .border(width = 2.dp, color = colors.onBrand.copy(alpha = 0.7f), shape = CircleShape)
     ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        modifier = Modifier.weight(1f)
-      ) {
-        Box(
-          contentAlignment = Alignment.Center,
+      if (userData?.picture.isNullOrBlank()) {
+        Icon(
+          Icons.Default.Person,
+          contentDescription = null,
+          tint = colors.onBrand,
+          modifier = Modifier.size(WsTheme.spacing.iconLg)
+        )
+      } else {
+        AsyncImage(
+          model = ImageUrl + userData.picture,
+          contentDescription = null,
+          contentScale = ContentScale.Crop,
           modifier = Modifier
-            .size(68.dp)
-            .background(color = Colors.BluePrimary, shape = CircleShape)
-            .border(
-              width = 2.dp,
-              color = Colors.BlueGrey100,
-              shape = CircleShape
-            )
-        ) {
-          AsyncImage(
-            model = ImageUrl + userData?.picture,
-            contentDescription = "ProfilePicture",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-              .size(54.dp)
-              .clip(CircleShape)
-          )
-        }
-        Column {
-          Text(stringResource(id = greetingMessage), fontSize = 22.sp, color = Colors.BlueGrey80)
-          Text(
-            userData?.display ?: "-",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = Colors.white
-          )
-        }
-      }
-
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        Column(
-          verticalArrangement = Arrangement.Center,
-          horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-//          Row(
-//            verticalAlignment = Alignment.CenterVertically,
-//            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-//            modifier = Modifier.padding(horizontal = 4.dp)
-//          ) {
-//            Icon(
-//              painter = painterResource(id = R.drawable.ac_unit_24px),
-//              contentDescription = "Temperature",
-//              tint = if (machineStatus.isTempOk) Colors.BlueGrey120 else Colors.alert,
-//              modifier = Modifier.size(20.dp)
-//            )
-//            Text(
-//              text = machineStatus.temperature,
-//              fontSize = 18.sp,
-//              fontWeight = FontWeight.Medium,
-//              color = if (machineStatus.isTempOk) Colors.BlueGrey120 else Colors.alert,
-//              textAlign = TextAlign.Center
-//            )
-//          }
-        }
-        Button(
-          onClick = {
-            if (!isOrderActive) {
-              openAlertDialog = true
-            } else {
-              alertMessage = waitForDispenseMessage
-            }
-          },
-          modifier = Modifier.alpha(if (isOrderActive) 0.5f else 1f),
-          colors = ButtonDefaults.buttonColors(Color.Transparent)
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.logout_24px),
-            contentDescription = "Logout",
-            tint = Colors.BlueGrey100,
-            modifier = Modifier
-              .size(48.dp)
-          )
-        }
+            .size(58.dp)
+            .clip(CircleShape)
+        )
       }
     }
+
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = stringResource(id = greetingMessage),
+        style = MaterialTheme.typography.bodyLarge,
+        color = colors.onBrand.copy(alpha = 0.85f)
+      )
+      Text(
+        text = userData?.display ?: "-",
+        style = MaterialTheme.typography.headlineSmall,
+        color = colors.onBrand,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+
+    if (app.isSimulatedMachine) {
+      WsStatusBadge(
+        text = stringResource(R.string.ui1_simulator),
+        tone = WsTone.Warning,
+        dot = true
+      )
+    }
+
+    Column(horizontalAlignment = Alignment.End) {
+      LiveClock(time = now, color = colors.onBrand)
+      Text(
+        text = dateText,
+        style = MaterialTheme.typography.bodyMedium,
+        color = colors.onBrand.copy(alpha = 0.85f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+
+    WsIconButton(
+      icon = ImageVector.vectorResource(R.drawable.logout_24px),
+      contentDescription = stringResource(R.string.logout),
+      onClick = {
+        if (!isOrderActive) {
+          openAlertDialog = true
+        } else {
+          messenger.info(waitForDispenseMessage)
+        }
+      },
+      tint = colors.onBrand,
+      modifier = Modifier
+        .alpha(logoutAlpha)
+        .background(colors.onBrand.copy(alpha = 0.16f), CircleShape)
+    )
   }
 
   if (openAlertDialog) {
-    AlertDialog(
-      properties = DialogProperties(
-        dismissOnBackPress = true,
-        dismissOnClickOutside = true,
-        usePlatformDefaultWidth = false
-      ),
-      icon = {
-        Surface(
-          modifier = Modifier
-            .clip(shape = CircleShape),
-          color = Colors.BlueGrey80.copy(alpha = 0.5f)
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.lock_24px),
-            contentDescription = "lock_24px",
-            modifier = Modifier
-              .size(56.dp)
-              .padding(6.dp)
-          )
-        }
-      },
-      text = {
-        Column(
-          verticalArrangement = Arrangement.spacedBy(6.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          modifier = Modifier.fillMaxWidth(0.7f)
-        ) {
-          Text(
-            contextTwo.getString(R.string.logout),
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = ibmpiexsansthailooped
-          )
-          Text(
-            contextTwo.getString(R.string.logout_description),
-            fontSize = 20.sp,
-            fontFamily = ibmpiexsansthailooped
-          )
-        }
-      },
-      onDismissRequest = {
-        openAlertDialog = false
-      },
-      confirmButton = {
-        Column(
-          verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-          GradientButton(
-            onClick = {
-              scope.launch {
-                authViewModel.logout(context)
-                navController.navigate(Routes.Login.route) {
-                  popUpTo(Routes.Home.route) { inclusive = true }
-                }
-              }
-              openAlertDialog = false
-            },
-            text = contextTwo.getString(R.string.logout),
-            fontWeight = FontWeight.Medium,
-            shape = RoundedCornerShape(RoundRadius.Medium),
-            textSize = 20.sp,
-            modifier = Modifier
-              .fillMaxWidth(0.7f)
-              .height(56.dp)
-          )
-
-          GradientButton(
-            onClick = {
-              openAlertDialog = false
-            },
-            shape = RoundedCornerShape(RoundRadius.Medium),
-            gradient = Brush.verticalGradient(
-              colors = listOf(
-                Colors.BlueGrey80,
-                Colors.BlueGrey80
-              ),
-            ),
-            modifier = Modifier
-              .fillMaxWidth(0.7f)
-              .height(56.dp)
-          ) {
-            Text(
-              contextTwo.getString(R.string.cancel),
-              fontFamily = ibmpiexsansthailooped,
-              color = Colors.BlueSecondary,
-              fontSize = 20.sp,
-            )
+    WsDialog(
+      onDismissRequest = { openAlertDialog = false },
+      title = stringResource(R.string.logout),
+      body = stringResource(R.string.logout_description),
+      icon = Icons.Default.Lock,
+      primaryAction = WsDialogAction(
+        label = stringResource(R.string.logout),
+        onClick = {
+          scope.launch {
+            authViewModel.logout(context)
+            navController.navigate(Routes.Login.route) {
+              popUpTo(Routes.Home.route) { inclusive = true }
+            }
           }
+          openAlertDialog = false
         }
-      },
-      dismissButton = {},
-      containerColor = Colors.BlueGrey100
+      ),
+      secondaryAction = WsDialogAction(
+        label = stringResource(R.string.cancel),
+        onClick = { openAlertDialog = false }
+      )
     )
   }
 }

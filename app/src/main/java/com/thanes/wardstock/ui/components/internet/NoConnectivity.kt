@@ -2,23 +2,20 @@ package com.thanes.wardstock.ui.components.internet
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,20 +24,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.screens.setting.dispense.DispenseTestTool
-import com.thanes.wardstock.ui.components.utils.GradientButton
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsButtonVariant
+import com.thanes.wardstock.ui.theme.WsTheme
 import kotlin.system.exitProcess
 
 @Composable
@@ -49,47 +44,52 @@ fun NoInternetComposable(navController: NavHostController, context: Context) {
   var mode by remember { mutableStateOf(false) }
 
   if (!showDispenseTestTool) {
+    val colors = WsTheme.colors
     Box(
       modifier = Modifier
         .fillMaxSize()
-        .background(
-          brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFFDE3C30).copy(alpha = 0.1f), Colors.BlueGrey100),
-          )
-        ),
+        .background(MaterialTheme.colorScheme.background),
       contentAlignment = Alignment.Center
     ) {
       Column(
+        modifier = Modifier
+          .widthIn(max = 520.dp)
+          .padding(WsTheme.spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
       ) {
-        TextButton(onClick = {
-          mode = !mode
-        }) {
-          Surface(
-            modifier = Modifier.clip(CircleShape),
-            color = Color(0xFFDE3C30).copy(alpha = 0.15f)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.signal_disconnected_24px),
-              contentDescription = stringResource(R.string.no_connection),
-              modifier = Modifier
-                .size(76.dp)
-                .padding(12.dp),
-              tint = Color(0xFFDE3C30)
-            )
-          }
+        // Tapping the icon reveals the maintenance tool (kept from the original behaviour).
+        Box(
+          modifier = Modifier
+            .size(112.dp)
+            .clip(CircleShape)
+            .background(colors.dangerContainer)
+            .clickable(role = Role.Button) { mode = !mode },
+          contentAlignment = Alignment.Center
+        ) {
+          Icon(
+            painter = painterResource(R.drawable.signal_disconnected_24px),
+            contentDescription = stringResource(R.string.no_connection),
+            tint = colors.onDangerContainer,
+            modifier = Modifier.size(WsTheme.spacing.iconXl)
+          )
         }
 
         Text(
-          stringResource(R.string.no_connection),
-          color = Color(0xFFDE3C30),
-          fontSize = 20.sp,
-          fontWeight = FontWeight.Medium,
-          fontFamily = ibmpiexsansthailooped
+          text = stringResource(R.string.no_connection),
+          style = MaterialTheme.typography.headlineSmall,
+          color = colors.dangerText,
+          textAlign = TextAlign.Center
+        )
+        Text(
+          text = stringResource(R.string.ui1_no_connection_hint),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center
         )
 
-        GradientButton(
+        WsButton(
+          text = stringResource(R.string.re_launch),
           onClick = {
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             if (context is Activity) {
@@ -98,48 +98,15 @@ fun NoInternetComposable(navController: NavHostController, context: Context) {
             context.startActivity(intent)
             exitProcess(0)
           },
-          gradient = Brush.verticalGradient(
-            colors = listOf(Colors.alert.copy(0.25f), Colors.alert.copy(0.25f)),
-          ),
-          shape = RoundedCornerShape(RoundRadius.Medium),
-          modifier = Modifier
-            .height(56.dp)
-            .padding(horizontal = 24.dp),
-        ) {
-          Text(
-            stringResource(R.string.re_launch),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = Colors.alert
-          )
-        }
+          size = WsButtonSize.Large
+        )
 
-        if (mode) {
-          HorizontalDivider(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 128.dp, vertical = 12.dp),
-            color = Colors.alert.copy(0.15f)
+        AnimatedVisibility(visible = mode) {
+          WsButton(
+            text = stringResource(R.string.dispense_test_tool),
+            onClick = { showDispenseTestTool = true },
+            variant = WsButtonVariant.Text
           )
-
-          GradientButton(
-            onClick = {
-              showDispenseTestTool = true
-            },
-            gradient = Brush.verticalGradient(
-              colors = listOf(Color.Transparent, Color.Transparent),
-            ),
-            shape = RoundedCornerShape(RoundRadius.Medium),
-            modifier = Modifier
-              .padding(horizontal = 24.dp),
-          ) {
-            Text(
-              stringResource(R.string.dispense_test_tool),
-              fontSize = 20.sp,
-              fontWeight = FontWeight.Medium,
-              color = Colors.BluePrimary
-            )
-          }
         }
       }
     }

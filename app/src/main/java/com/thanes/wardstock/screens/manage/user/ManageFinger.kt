@@ -1,24 +1,26 @@
 package com.thanes.wardstock.screens.manage.user
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,21 +29,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.vectorResource
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.viewModel.UserViewModel
 import com.thanes.wardstock.navigation.Routes
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
+import com.thanes.wardstock.ui.designsystem.components.WsAnimatedCounter
+import com.thanes.wardstock.ui.designsystem.components.WsAvatar
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsEmptyState
+import com.thanes.wardstock.ui.designsystem.components.WsListItem
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
+
+private const val MaxFingerprints = 5
 
 @Composable
 fun ManageFinger(
@@ -49,11 +56,18 @@ fun ManageFinger(
   userSharedViewModel: UserViewModel
 ) {
   var canClick by remember { mutableStateOf(true) }
+  val messenger = rememberWsMessenger()
+  val motion = WsTheme.motion
+  val fingerprints = userSharedViewModel.fingerprintList ?: emptyList()
+  val canAdd = fingerprints.size < MaxFingerprints
 
-  Scaffold(
+  ShowManageFlash(messenger)
+
+  WsScaffold(
     topBar = {
-      AppBar(
-        title = stringResource(R.string.back_button), onBack = {
+      WsTopBar(
+        title = stringResource(R.string.add_finger_vein),
+        onBack = {
           if (canClick) {
             canClick = false
             userSharedViewModel.clearFingerObject()
@@ -61,114 +75,113 @@ fun ManageFinger(
             userSharedViewModel.clearUserId()
             navController.popBackStack()
           }
-        })
-    }, containerColor = Colors.BlueGrey100
+        }
+      )
+    },
+    bottomBar = {
+      Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = WsTheme.elevation.raised) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+              horizontal = WsTheme.spacing.screenHorizontal,
+              vertical = WsTheme.spacing.sm
+            ),
+          contentAlignment = Alignment.Center
+        ) {
+          WsButton(
+            text = stringResource(R.string.add_finger_vein_button),
+            onClick = {
+              userSharedViewModel.selectedUser.let {
+                navController.navigate(Routes.AddFingerprint.route)
+              }
+            },
+            size = WsButtonSize.Large,
+            leadingIcon = Icons.Default.Add,
+            enabled = canAdd,
+            fullWidth = true
+          )
+        }
+      }
+    },
+    messenger = messenger
   ) { innerPadding ->
-    Box(
+    Column(
       modifier = Modifier
         .padding(innerPadding)
         .fillMaxSize()
+        .padding(horizontal = WsTheme.spacing.screenHorizontal, vertical = WsTheme.spacing.md),
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
     ) {
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(horizontal = 30.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-      ) {
-        Text(
-          stringResource(R.string.add_finger_vein),
-          fontSize = 22.sp,
-          fontWeight = FontWeight.Medium,
-          color = Colors.BlueGrey40,
-          modifier = Modifier.padding(start = 4.dp, top = 12.dp)
-        )
-        LazyColumn(
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp)
+      WsCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
         ) {
-          items(userSharedViewModel.fingerprintList ?: emptyList()) { fingerprint ->
-            Card(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(RoundRadius.Large))
-                .clickable(onClick = {
+          Row(verticalAlignment = Alignment.Bottom) {
+            WsAnimatedCounter(
+              count = fingerprints.size,
+              style = WsTheme.typography.numeralMedium,
+              color = WsTheme.colors.brand
+            )
+            Text(
+              text = " / $MaxFingerprints",
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+          }
+          Text(
+            text = stringResource(
+              if (canAdd) R.string.add_finger_vein_description else R.string.ui3_fp_limit_reached
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+          )
+        }
+      }
+
+      AnimatedContent(
+        targetState = fingerprints.isEmpty(),
+        modifier = Modifier.weight(1f),
+        transitionSpec = { fadeIn(motion.medium()) togetherWith fadeOut(motion.short()) },
+        label = "fingerprintList"
+      ) { empty ->
+        if (empty) {
+          WsEmptyState(
+            title = stringResource(R.string.ui3_fp_empty),
+            icon = ImageVector.vectorResource(R.drawable.fingerprint_24px)
+          )
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = WsTheme.spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+          ) {
+            items(fingerprints, key = { it.id }) { fingerprint ->
+              WsListItem(
+                modifier = Modifier.animateItem(),
+                title = fingerprint.description,
+                subtitle = stringResource(R.string.ui3_fp_registered),
+                leading = {
+                  WsAvatar(icon = ImageVector.vectorResource(R.drawable.fingerprint_24px))
+                },
+                trailing = {
+                  Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(WsTheme.spacing.iconLg)
+                  )
+                },
+                onClick = {
                   userSharedViewModel.setFingerObject(fingerprint)
                   navController.navigate(Routes.EditFingerprint.route)
-                }),
-              colors = CardDefaults.cardColors(Colors.BlueGrey120),
-              shape = RoundedCornerShape(RoundRadius.Large),
-              border = BorderStroke(1.dp, color = Colors.BlueGrey80)
-            ) {
-              Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                  .padding(horizontal = 18.dp, vertical = 12.dp)
-                  .height(50.dp)
-                  .fillMaxWidth()
-              ) {
-                Text(
-                  fingerprint.description,
-                  fontSize = 20.sp,
-                  modifier = Modifier
-                    .widthIn(max = 500.dp)
-                    .padding(start = 16.dp),
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis
-                )
-                Icon(
-                  painter = painterResource(id = R.drawable.chevron_right_24px),
-                  contentDescription = "chevron_right_24px",
-                  tint = Colors.BlueGrey40,
-                  modifier = Modifier
-                    .padding(end = 6.dp)
-                    .size(32.dp)
-                )
-              }
+                }
+              )
             }
           }
         }
-        Card(
-          modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(RoundRadius.Large))
-            .clickable(
-              onClick = {
-                userSharedViewModel.selectedUser.let {
-                  navController.navigate(Routes.AddFingerprint.route)
-                }
-              },
-              enabled = (userSharedViewModel.fingerprintList?.size ?: 0) < 5
-            )
-            .alpha(if ((userSharedViewModel.fingerprintList?.size ?: 0) < 5) 1f else 0.5f),
-          colors = CardDefaults.cardColors(Colors.BlueGrey120),
-          shape = RoundedCornerShape(RoundRadius.Large),
-          border = BorderStroke(1.dp, color = Colors.BlueGrey80),
-        ) {
-          Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-              .padding(horizontal = 18.dp, vertical = 12.dp)
-              .height(50.dp)
-              .fillMaxWidth()
-          ) {
-            Text(
-              stringResource(R.string.add_finger_vein_button),
-              fontSize = 20.sp,
-              color = Colors.BlueSky,
-              modifier = Modifier.padding(start = 16.dp)
-            )
-          }
-        }
-        Text(
-          stringResource(R.string.add_finger_vein_description),
-          fontSize = 16.sp,
-          color = Colors.BlueGrey40,
-          modifier = Modifier.padding(start = 4.dp)
-        )
       }
     }
   }

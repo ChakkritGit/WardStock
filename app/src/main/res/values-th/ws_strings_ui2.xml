@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the manage drug / group / inventory screens (UI worker 2). Prefix: ui2_ -->
+<resources>
+  <string name="ui2_required">จำเป็นต้องกรอก</string>
+  <string name="ui2_min">ขั้นต่ำ</string>
+  <string name="ui2_max">สูงสุด</string>
+  <string name="ui2_min_max">ขั้นต่ำ %1$d  |  สูงสุด %2$d</string>
+  <string name="ui2_no_results">ไม่พบรายการที่ตรงกัน</string>
+  <string name="ui2_load_failed">โหลดข้อมูลไม่สำเร็จ</string>
+  <string name="ui2_section_basic">ข้อมูลทั่วไป</string>
+  <string name="ui2_section_image">รูปภาพยา</string>
+  <string name="ui2_section_dates">ล็อตและวันหมดอายุ</string>
+  <string name="ui2_section_settings">การตั้งค่า</string>
+  <string name="ui2_section_stock_levels">ระดับสต็อก</string>
+  <string name="ui2_section_assignment">ตำแหน่งการจัดเก็บ</string>
+  <string name="ui2_section_group_drug">ยาและระดับสต็อก</string>
+  <string name="ui2_section_group_inventory">ช่องเก็บยา</string>
+  <string name="ui2_pick_image_hint">แตะเพื่อเลือกรูปภาพจากเครื่อง</string>
+  <string name="ui2_change_image">เปลี่ยนรูปภาพ</string>
+  <string name="ui2_inventory_select_hint">เลือกช่องเก็บยาได้มากกว่า 1 ช่อง</string>
+  <string name="ui2_selected_count">เลือกแล้ว %1$d ช่อง</string>
+  <string name="ui2_stock_out">หมด</string>
+  <string name="ui2_stock_low">ใกล้หมด</string>
+  <string name="ui2_stock_ok">ปกติ</string>
+  <string name="ui2_danger_zone">การดำเนินการที่ไม่สามารถย้อนกลับได้</string>
+  <string name="ui2_manage_hint">เลือกหัวข้อที่ต้องการจัดการ</string>
+</resources>

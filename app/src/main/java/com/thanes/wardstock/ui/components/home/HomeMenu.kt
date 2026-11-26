@@ -1,212 +1,195 @@
 package com.thanes.wardstock.ui.components.home
 
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.foundation.horizontalScroll
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
-import com.thanes.wardstock.data.viewModel.AuthState
 import com.thanes.wardstock.data.viewModel.OrderViewModel
 import com.thanes.wardstock.navigation.Routes
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.designsystem.WsPreviewSurface
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
 
+/**
+ * Row of large menu cards under the Home header. While an order is being prepared the cards
+ * that leave the screen are dimmed and answer with a message instead of navigating.
+ */
 @Composable
 fun HomeMenu(
   navController: NavHostController,
-  context: Context,
-  authState: AuthState,
   orderSharedViewModel: OrderViewModel,
-  toggleDispense: MutableState<Boolean>
+  toggleDispense: MutableState<Boolean>,
+  messenger: WsMessenger
 ) {
   val isOrderActive = orderSharedViewModel.orderState != null
-  var alertMessage by remember { mutableStateOf("") }
   val waitForDispenseMessage = stringResource(R.string.wait_for_dispensing)
+  val lockedAlpha by animateFloatAsState(
+    targetValue = if (isOrderActive) 0.5f else 1f,
+    animationSpec = WsTheme.motion.short(),
+    label = "homeMenuLocked"
+  )
 
-
-  LaunchedEffect(alertMessage) {
-    if (alertMessage.isNotEmpty()) {
-      Toast.makeText(context, alertMessage, Toast.LENGTH_SHORT).show()
-      alertMessage = ""
-    }
+  fun guarded(action: () -> Unit): () -> Unit = {
+    if (!isOrderActive) action() else messenger.info(waitForDispenseMessage)
   }
 
   Row(
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.md),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.Center,
     modifier = Modifier
       .fillMaxWidth()
-      .padding(top = 8.dp, end = 8.dp, start = 8.dp, bottom = 14.dp)
-      .horizontalScroll(rememberScrollState())
-      .alpha(if (isOrderActive) 0.5f else 1f)
+      .padding(
+        horizontal = WsTheme.spacing.screenHorizontal,
+        vertical = WsTheme.spacing.md
+      )
   ) {
-    Button(
-      onClick = {
-        toggleDispense.value = !toggleDispense.value
-      },
-      colors = ButtonDefaults.buttonColors(Color.Transparent)
-    ) {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        Icon(
-          painter = painterResource(if (!toggleDispense.value) R.drawable.prescriptions_24px else R.drawable.grid_view_24px),
-          contentDescription = "dispense_icon",
-          tint = Colors.BlueGrey100,
-          modifier = Modifier
-            .size(48.dp)
-        )
-        Text(
-          stringResource(if (!toggleDispense.value) R.string.prescription_dispense else R.string.select_dispense),
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped
+    val showingSelect = !toggleDispense.value
+    StaggerIn(index = 0, modifier = Modifier.weight(1f)) {
+      Crossfade(
+        targetState = showingSelect,
+        animationSpec = WsTheme.motion.short(),
+        label = "homeMenuMode"
+      ) { toPrescription ->
+        MenuCard(
+          icon = if (toPrescription) R.drawable.prescriptions_24px else R.drawable.grid_view_24px,
+          label = stringResource(
+            if (toPrescription) R.string.prescription_dispense else R.string.select_dispense
+          ),
+          emphasized = true,
+          onClick = { toggleDispense.value = !toggleDispense.value },
+          modifier = Modifier.fillMaxWidth()
         )
       }
     }
-    Spacer(modifier = Modifier.width(20.dp))
-    Button(
-      onClick = {
-        if (!isOrderActive) {
-          navController.navigate(Routes.Refill.route)
-        } else {
-          alertMessage = waitForDispenseMessage
-        }
-      },
-      colors = ButtonDefaults.buttonColors(Color.Transparent)
+    StaggerIn(index = 1, modifier = Modifier.weight(1f)) {
+      MenuCard(
+        icon = R.drawable.medical_services_24px,
+        label = stringResource(R.string.refill_medicine),
+        onClick = guarded { navController.navigate(Routes.Refill.route) },
+        modifier = Modifier
+          .fillMaxWidth()
+          .alpha(lockedAlpha)
+      )
+    }
+    StaggerIn(index = 2, modifier = Modifier.weight(1f)) {
+      MenuCard(
+        icon = R.drawable.assignment_24px,
+        label = stringResource(R.string.drug_report),
+        onClick = guarded { navController.navigate(Routes.ManageReport.route) },
+        modifier = Modifier
+          .fillMaxWidth()
+          .alpha(lockedAlpha)
+      )
+    }
+    StaggerIn(index = 3, modifier = Modifier.weight(1f)) {
+      MenuCard(
+        icon = R.drawable.inventory_2_24px,
+        label = stringResource(R.string.all_manage),
+        onClick = guarded { navController.navigate(Routes.Manage.route) },
+        modifier = Modifier
+          .fillMaxWidth()
+          .alpha(lockedAlpha)
+      )
+    }
+    StaggerIn(index = 4, modifier = Modifier.weight(1f)) {
+      MenuCard(
+        icon = R.drawable.settings_24px,
+        label = stringResource(R.string.settings),
+        onClick = guarded { navController.navigate(Routes.Setting.route) },
+        modifier = Modifier
+          .fillMaxWidth()
+          .alpha(lockedAlpha)
+      )
+    }
+  }
+}
+
+@Composable
+private fun MenuCard(
+  @DrawableRes icon: Int,
+  label: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  emphasized: Boolean = false
+) {
+  val colors = WsTheme.colors
+  WsCard(
+    onClick = onClick,
+    modifier = modifier,
+    raised = true,
+    containerColor = if (emphasized) colors.infoContainer else MaterialTheme.colorScheme.surface,
+    contentPadding = PaddingValues(
+      horizontal = WsTheme.spacing.sm,
+      vertical = WsTheme.spacing.md
+    )
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .defaultMinSize(minHeight = 104.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xs, Alignment.CenterVertically)
     ) {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+      Box(
+        modifier = Modifier
+          .size(WsTheme.spacing.touchMin)
+          .background(
+            if (emphasized) colors.action else colors.infoContainer,
+            CircleShape
+          ),
+        contentAlignment = Alignment.Center
       ) {
         Icon(
-          painter = painterResource(R.drawable.medical_services_24px),
-          contentDescription = "add_box_24px",
-          tint = Colors.BlueGrey100,
-          modifier = Modifier
-            .size(48.dp)
-        )
-        Text(
-          stringResource(R.string.refill_medicine),
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped
+          painter = painterResource(icon),
+          contentDescription = null,
+          tint = if (emphasized) colors.onAction else colors.onInfoContainer,
+          modifier = Modifier.size(WsTheme.spacing.iconLg)
         )
       }
+      Text(
+        text = label,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+      )
     }
-    Spacer(modifier = Modifier.width(20.dp))
-    Button(
-      onClick = {
-        if (!isOrderActive) {
-          navController.navigate(Routes.ManageReport.route)
-        } else {
-          alertMessage = waitForDispenseMessage
-        }
-      },
-      colors = ButtonDefaults.buttonColors(Color.Transparent)
-    ) {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        Icon(
-          painter = painterResource(R.drawable.assignment_24px),
-          contentDescription = "edit_document_24px",
-          tint = Colors.BlueGrey100,
-          modifier = Modifier
-            .size(48.dp)
-        )
-        Text(
-          stringResource(R.string.drug_report),
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped
-        )
-      }
-    }
-    Spacer(modifier = Modifier.width(20.dp))
-    Button(
-      onClick = {
-        if (!isOrderActive) {
-          navController.navigate(Routes.Manage.route)
-        } else {
-          alertMessage = waitForDispenseMessage
-        }
-      },
-      colors = ButtonDefaults.buttonColors(Color.Transparent)
-    ) {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        Icon(
-          painter = painterResource(R.drawable.inventory_2_24px),
-          contentDescription = "manage_accounts_24px",
-          tint = Colors.BlueGrey100,
-          modifier = Modifier
-            .size(48.dp)
-        )
-        Text(
-          stringResource(R.string.all_manage),
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped
-        )
-      }
-    }
-    Spacer(modifier = Modifier.width(20.dp))
-    Button(
-      onClick = {
-        if (!isOrderActive) {
-          navController.navigate(Routes.Setting.route)
-        } else {
-          alertMessage = waitForDispenseMessage
-        }
-      },
-      colors = ButtonDefaults.buttonColors(Color.Transparent)
-    ) {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
-        Icon(
-          painter = painterResource(R.drawable.settings_24px),
-          contentDescription = "settings_24px",
-          tint = Colors.BlueGrey100,
-          modifier = Modifier
-            .size(48.dp)
-        )
-        Text(
-          stringResource(R.string.settings),
-          fontSize = 20.sp,
-          fontFamily = ibmpiexsansthailooped
-        )
-      }
-    }
+  }
+}
+
+@Preview(showBackground = true, widthDp = 220)
+@Composable
+private fun MenuCardPreview() {
+  WsPreviewSurface {
+    MenuCard(icon = R.drawable.settings_24px, label = "ตั้งค่า", onClick = {})
   }
 }

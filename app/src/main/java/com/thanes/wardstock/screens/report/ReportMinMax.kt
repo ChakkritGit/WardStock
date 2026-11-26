@@ -11,24 +11,29 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.Environment
 import android.os.ParcelFileDescriptor
-import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,10 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
@@ -58,9 +66,21 @@ import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
 import com.thanes.wardstock.data.models.InventoryMinMax
 import com.thanes.wardstock.data.repositories.ApiRepository
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
+import com.thanes.wardstock.ui.designsystem.components.WsAnimatedCounter
+import com.thanes.wardstock.ui.designsystem.components.WsButton
+import com.thanes.wardstock.ui.designsystem.components.WsButtonSize
+import com.thanes.wardstock.ui.designsystem.components.WsCard
+import com.thanes.wardstock.ui.designsystem.components.WsEmptyState
+import com.thanes.wardstock.ui.designsystem.components.WsErrorState
+import com.thanes.wardstock.ui.designsystem.components.WsLoadingSkeleton
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsSegmentedTabs
+import com.thanes.wardstock.ui.designsystem.components.WsSkeletonBox
+import com.thanes.wardstock.ui.designsystem.components.WsStatusBadge
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 import com.thanes.wardstock.utils.errorMessage
 import com.thanes.wardstock.utils.parseExceptionMessage
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +102,10 @@ fun ReportMinMax(navController: NavHostController) {
   var pdfFile by remember { mutableStateOf<File?>(null) }
   var isLoading by remember { mutableStateOf(false) }
   var errorMessage by remember { mutableStateOf("") }
+  var loadFailed by remember { mutableStateOf(false) }
+  var tabIndex by remember { mutableIntStateOf(0) }
+  val messenger = rememberWsMessenger()
+  val motion = WsTheme.motion
 
   fun generatePdf(data: List<InventoryMinMax>?): File {
     val pdfDocument = PdfDocument()
@@ -293,6 +317,7 @@ fun ReportMinMax(navController: NavHostController) {
 
   fun fetchAndGeneratePdf() {
     errorMessage = ""
+    loadFailed = false
     isLoading = true
 
     scope.launch {
@@ -304,9 +329,11 @@ fun ReportMinMax(navController: NavHostController) {
         } else {
           val message = response.errorMessage()
           errorMessage = message
+          loadFailed = true
         }
       } catch (e: Exception) {
         errorMessage = parseExceptionMessage(e)
+        loadFailed = true
       } finally {
         isLoading = false
       }
@@ -330,7 +357,7 @@ fun ReportMinMax(navController: NavHostController) {
 
   LaunchedEffect(errorMessage) {
     if (errorMessage.isNotEmpty()) {
-      Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
+      messenger.error(errorMessage)
       errorMessage = ""
     }
   }
@@ -341,61 +368,289 @@ fun ReportMinMax(navController: NavHostController) {
     }
   }
 
-  Scaffold(
+  val rows = remember(inventoryListState) {
+    inventoryListState.map { MinMaxRow(it, minMaxStatusOf(it)) }
+  }
+
+  WsScaffold(
+    messenger = messenger,
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.min_max),
         onBack = {
           if (canClick) {
             canClick = false
             navController.popBackStack()
           }
-        })
+        }
+      )
     },
-    floatingActionButton = {
-      ExtendedFloatingActionButton(
-        onClick = {
-          pdfFile?.let { openPdfWithIntent(context, it) }
-        },
-        containerColor = Colors.BluePrimary,
-        shape = RoundedCornerShape(RoundRadius.Medium),
-        modifier = Modifier
-          .height(72.dp)
-      ) {
-        Icon(
-          painter = painterResource(R.drawable.picture_as_pdf_24px),
-          contentDescription = "picture_as_pdf_24px",
-          tint = Colors.white,
-          modifier = Modifier.size(36.dp)
-        )
+    bottomBar = {
+      if (pdfFile != null) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(
+              horizontal = WsTheme.spacing.screenHorizontal,
+              vertical = WsTheme.spacing.sm
+            )
+        ) {
+          WsButton(
+            text = stringResource(R.string.ui4_report_open_pdf),
+            onClick = { pdfFile?.let { openPdfWithIntent(context, it) } },
+            size = WsButtonSize.Large,
+            leadingIcon = ImageVector.vectorResource(R.drawable.picture_as_pdf_24px),
+            fullWidth = true
+          )
+        }
       }
-    },
-    containerColor = Colors.BlueGrey100
+    }
   ) { innerPadding ->
-    Box(
+    AnimatedContent(
+      targetState = when {
+        isLoading -> ReportState.Loading
+        loadFailed && inventoryListState.isEmpty() -> ReportState.Failed
+        pdfFile != null -> ReportState.Content
+        else -> ReportState.Empty
+      },
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding),
-      contentAlignment = Alignment.Center
-    ) {
-      when {
-        isLoading -> {
-          CircularProgressIndicator()
-        }
+      transitionSpec = {
+        fadeIn(motion.medium()) togetherWith fadeOut(motion.short())
+      },
+      label = "reportMinMaxState"
+    ) { state ->
+      when (state) {
+        ReportState.Loading -> WsLoadingSkeleton(
+          modifier = Modifier.padding(WsTheme.spacing.screenHorizontal),
+          count = 8
+        )
 
-        errorMessage.isNotBlank() -> {
-          Text("Error: $errorMessage", color = Colors.alert)
-        }
+        ReportState.Failed -> WsErrorState(onRetry = { fetchAndGeneratePdf() })
 
-        pdfFile != null -> {
-          pdfFile?.let { PdfLazyViewer(it) }
-        }
+        ReportState.Empty -> WsEmptyState(title = stringResource(R.string.empty_data))
 
-        else -> {
-          if (!isLoading) {
-            Text(stringResource(R.string.empty_data))
+        ReportState.Content -> Column(modifier = Modifier.fillMaxSize()) {
+          WsSegmentedTabs(
+            options = listOf(
+              stringResource(R.string.ui4_report_table),
+              stringResource(R.string.ui4_report_pdf)
+            ),
+            selectedIndex = tabIndex,
+            onSelectedChange = { tabIndex = it },
+            modifier = Modifier.padding(
+              horizontal = WsTheme.spacing.screenHorizontal,
+              vertical = WsTheme.spacing.sm
+            )
+          )
+          AnimatedContent(
+            targetState = tabIndex,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+              fadeIn(motion.medium()) togetherWith fadeOut(motion.short())
+            },
+            label = "reportMinMaxTab"
+          ) { tab ->
+            if (tab == 0) {
+              MinMaxTable(rows)
+            } else {
+              pdfFile?.let { PdfLazyViewer(it) }
+            }
           }
         }
+      }
+    }
+  }
+}
+
+private enum class ReportState { Loading, Failed, Empty, Content }
+
+private enum class MinMaxStatus { Below, Above, Within }
+
+private class MinMaxRow(val item: InventoryMinMax, val status: MinMaxStatus)
+
+private fun minMaxStatusOf(item: InventoryMinMax): MinMaxStatus = when {
+  item.inventoryQty < item.inventoryMin -> MinMaxStatus.Below
+  item.inventoryQty > item.inventoryMAX -> MinMaxStatus.Above
+  else -> MinMaxStatus.Within
+}
+
+private val ColPosition = 80.dp
+private val ColQty = 88.dp
+private val ColMinMax = 120.dp
+private val ColStatus = 184.dp
+
+@Composable
+private fun MinMaxTable(rows: List<MinMaxRow>) {
+  val below = remember(rows) { rows.count { it.status == MinMaxStatus.Below } }
+  val above = remember(rows) { rows.count { it.status == MinMaxStatus.Above } }
+
+  LazyColumn(
+    modifier = Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(
+      start = WsTheme.spacing.screenHorizontal,
+      end = WsTheme.spacing.screenHorizontal,
+      bottom = WsTheme.spacing.lg
+    ),
+    verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.xxs)
+  ) {
+    item(key = "summary") {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(bottom = WsTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+      ) {
+        SummaryChip(
+          label = stringResource(R.string.total),
+          count = rows.size,
+          tone = WsTone.Info,
+          modifier = Modifier.weight(1f)
+        )
+        SummaryChip(
+          label = stringResource(R.string.ui4_report_below_min),
+          count = below,
+          tone = WsTone.Danger,
+          modifier = Modifier.weight(1f)
+        )
+        SummaryChip(
+          label = stringResource(R.string.ui4_report_above_max),
+          count = above,
+          tone = WsTone.Warning,
+          modifier = Modifier.weight(1f)
+        )
+      }
+    }
+
+    stickyHeader(key = "header") { TableHeader() }
+
+    items(items = rows, key = { it.item.inventoryId }) { row ->
+      TableRow(row, modifier = Modifier.animateItem())
+    }
+  }
+}
+
+@Composable
+private fun SummaryChip(
+  label: String,
+  count: Int,
+  tone: WsTone,
+  modifier: Modifier = Modifier
+) {
+  val colors = WsTheme.colors
+  Row(
+    modifier = modifier
+      .background(colors.container(tone), WsTheme.shapes.card)
+      .padding(horizontal = WsTheme.spacing.md, vertical = WsTheme.spacing.sm),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+  ) {
+    WsAnimatedCounter(
+      count = count,
+      style = WsTheme.typography.numeralMedium,
+      color = colors.onContainer(tone)
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelLarge,
+      color = colors.onContainer(tone),
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis
+    )
+  }
+}
+
+@Composable
+private fun TableHeader() {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .background(MaterialTheme.colorScheme.secondaryContainer, WsTheme.shapes.small)
+      .padding(horizontal = WsTheme.spacing.md, vertical = WsTheme.spacing.sm),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    HeaderCell(stringResource(R.string.position), Modifier.width(ColPosition), TextAlign.Center)
+    HeaderCell(stringResource(R.string.drug_name), Modifier.weight(1f), TextAlign.Start)
+    HeaderCell(stringResource(R.string.quantity), Modifier.width(ColQty), TextAlign.Center)
+    HeaderCell(stringResource(R.string.pdf_min_max), Modifier.width(ColMinMax), TextAlign.Center)
+    HeaderCell(stringResource(R.string.ui4_report_status), Modifier.width(ColStatus), TextAlign.Center)
+  }
+}
+
+@Composable
+private fun HeaderCell(text: String, modifier: Modifier, align: TextAlign) {
+  Text(
+    text = text,
+    modifier = modifier,
+    style = MaterialTheme.typography.labelLarge,
+    color = MaterialTheme.colorScheme.onSecondaryContainer,
+    textAlign = align,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis
+  )
+}
+
+@Composable
+private fun TableRow(row: MinMaxRow, modifier: Modifier = Modifier) {
+  val item = row.item
+  val tone = when (row.status) {
+    MinMaxStatus.Below -> WsTone.Danger
+    MinMaxStatus.Above -> WsTone.Warning
+    MinMaxStatus.Within -> WsTone.Success
+  }
+  val statusText = when (row.status) {
+    MinMaxStatus.Below -> stringResource(R.string.ui4_report_below_min)
+    MinMaxStatus.Above -> stringResource(R.string.ui4_report_above_max)
+    MinMaxStatus.Within -> stringResource(R.string.ui4_report_within)
+  }
+
+  WsCard(
+    modifier = modifier.fillMaxWidth(),
+    contentPadding = PaddingValues(
+      horizontal = WsTheme.spacing.md,
+      vertical = WsTheme.spacing.sm
+    ),
+    shape = WsTheme.shapes.small
+  ) {
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(WsTheme.spacing.touchMin - WsTheme.spacing.sm),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Text(
+        text = item.inventoryPosition.toString(),
+        modifier = Modifier.width(ColPosition),
+        style = MaterialTheme.typography.titleSmall,
+        color = WsTheme.colors.brand,
+        textAlign = TextAlign.Center
+      )
+      Text(
+        text = item.drugName,
+        modifier = Modifier.weight(1f),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+      )
+      Text(
+        text = item.inventoryQty.toString(),
+        modifier = Modifier.width(ColQty),
+        style = MaterialTheme.typography.titleSmall,
+        color = WsTheme.colors.text(tone),
+        textAlign = TextAlign.Center
+      )
+      Text(
+        text = "${item.inventoryMin} / ${item.inventoryMAX}",
+        modifier = Modifier.width(ColMinMax),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+      )
+      Box(modifier = Modifier.width(ColStatus), contentAlignment = Alignment.Center) {
+        WsStatusBadge(text = statusText, tone = tone, dot = true)
       }
     }
   }
@@ -422,14 +677,12 @@ fun PdfLazyViewer(pdfFile: File) {
 
   Box(modifier = Modifier.fillMaxSize()) {
     if (pdfRenderer == null || pageCount == 0) {
-      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-      }
+      WsLoadingSkeleton(modifier = Modifier.padding(WsTheme.spacing.md), count = 3)
     } else {
       LazyColumn(
         modifier = Modifier
           .fillMaxSize()
-          .background(Colors.BlueGrey100)
+          .background(MaterialTheme.colorScheme.background)
       ) {
         items(pageCount) { index ->
           pdfRenderer?.let { renderer ->
@@ -443,13 +696,17 @@ fun PdfLazyViewer(pdfFile: File) {
       Box(
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .padding(12.dp)
-          .background(Colors.black.copy(alpha = 0.5f), shape = RoundedCornerShape(6.dp))
-          .padding(horizontal = 12.dp, vertical = 6.dp)
+          .padding(WsTheme.spacing.sm)
+          .background(
+            MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+            shape = WsTheme.shapes.small
+          )
+          .padding(horizontal = WsTheme.spacing.sm, vertical = WsTheme.spacing.xxs)
       ) {
         Text(
           text = "${stringResource(R.string.pages)} $currentPage / $pageCount",
-          color = Colors.white
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.inverseOnSurface
         )
       }
     }
@@ -514,20 +771,19 @@ fun PdfPageItem(
 
   val currentBitmap = bitmap
   if (currentBitmap == null) {
-    Box(
+    WsSkeletonBox(
       modifier = Modifier
         .fillMaxWidth()
+        .padding(WsTheme.spacing.sm)
         .height(300.dp),
-      contentAlignment = Alignment.Center
-    ) {
-      CircularProgressIndicator()
-    }
+      shape = WsTheme.shapes.small
+    )
   } else {
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(vertical = 8.dp, horizontal = 8.dp)
-        .clip(RoundedCornerShape(RoundRadius.Medium))
+        .padding(vertical = WsTheme.spacing.xs, horizontal = WsTheme.spacing.xs)
+        .clip(WsTheme.shapes.small)
         .graphicsLayer(
           scaleX = scale,
           scaleY = scale,

@@ -1,30 +1,25 @@
 package com.thanes.wardstock.screens.refill
 
 import android.content.Context
-import android.widget.Toast
-import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,28 +28,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.thanes.wardstock.R
+import com.thanes.wardstock.data.models.RefillModel
 import com.thanes.wardstock.data.viewModel.RefillViewModel
-import com.thanes.wardstock.ui.components.appbar.AppBar
-import com.thanes.wardstock.ui.theme.Colors
-import com.thanes.wardstock.ui.theme.RoundRadius
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
-import com.thanes.wardstock.ui.components.refill.AnimatedCardItem
+import com.thanes.wardstock.navigation.Routes
 import com.thanes.wardstock.ui.components.keyboard.Keyboard
+import com.thanes.wardstock.ui.components.refill.RefillItemCard
+import com.thanes.wardstock.ui.designsystem.components.WsAnimatedCounter
+import com.thanes.wardstock.ui.designsystem.components.WsEmptyState
+import com.thanes.wardstock.ui.designsystem.components.WsLoadingSkeleton
+import com.thanes.wardstock.ui.designsystem.components.WsScaffold
+import com.thanes.wardstock.ui.designsystem.components.WsSearchField
+import com.thanes.wardstock.ui.designsystem.components.WsSkeletonVariant
+import com.thanes.wardstock.ui.designsystem.components.WsTopBar
+import com.thanes.wardstock.ui.designsystem.components.rememberWsMessenger
+import com.thanes.wardstock.ui.theme.WsTheme
+import com.thanes.wardstock.ui.theme.WsTone
 
-@OptIn(ExperimentalMaterialApi::class)
+private enum class RefillContent { Loading, Empty, Content }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RefillScreen(
   navController: NavHostController,
@@ -63,14 +59,9 @@ fun RefillScreen(
 ) {
   var canClick by remember { mutableStateOf(true) }
   var pullState by remember { mutableStateOf(false) }
-  val pullRefreshState = rememberPullRefreshState(
-    refreshing = sharedViewModel.isLoading,
-    onRefresh = {
-      sharedViewModel.fetchRefill()
-      pullState = true
-    }
-  )
+  val messenger = rememberWsMessenger()
   val hideKeyboard = Keyboard.hideKeyboard()
+  val motion = WsTheme.motion
 
   LaunchedEffect(sharedViewModel.refillState) {
     if (sharedViewModel.refillState.isEmpty()) {
@@ -80,14 +71,15 @@ fun RefillScreen(
 
   LaunchedEffect(sharedViewModel.errorMessage) {
     if (sharedViewModel.errorMessage.isNotEmpty()) {
-      Toast.makeText(context, sharedViewModel.errorMessage, Toast.LENGTH_SHORT).show()
+      messenger.error(sharedViewModel.errorMessage)
       sharedViewModel.errorMessage = ""
     }
   }
 
-  Scaffold(
+  WsScaffold(
+    messenger = messenger,
     topBar = {
-      AppBar(
+      WsTopBar(
         title = stringResource(R.string.refill_medicine),
         onBack = {
           if (canClick) {
@@ -96,151 +88,152 @@ fun RefillScreen(
           }
         }
       )
-    },
-    containerColor = Colors.BlueGrey100
+    }
   ) { innerPadding ->
-    Box(
+    val contentState = when {
+      sharedViewModel.isLoading && sharedViewModel.refillState.isEmpty() && !pullState ->
+        RefillContent.Loading
+
+      sharedViewModel.refillState.isEmpty() -> RefillContent.Empty
+      else -> RefillContent.Content
+    }
+
+    AnimatedContent(
+      targetState = contentState,
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding),
-      contentAlignment = Alignment.Center
-    ) {
-      when {
-        sharedViewModel.isLoading && sharedViewModel.refillState.isEmpty() && !pullState -> {
-          Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-          ) {
-            CircularProgressIndicator(
-              color = Colors.BluePrimary,
-              strokeWidth = 3.dp,
-              modifier = Modifier.size(36.dp)
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-              stringResource(R.string.is_Loading),
-              fontSize = 20.sp,
-              color = Colors.BluePrimary,
-              fontWeight = FontWeight.Medium,
-              fontFamily = ibmpiexsansthailooped
-            )
-          }
-        }
+      transitionSpec = {
+        fadeIn(motion.medium()) togetherWith fadeOut(motion.short())
+      },
+      label = "refillContent"
+    ) { state ->
+      when (state) {
+        RefillContent.Loading -> WsLoadingSkeleton(
+          modifier = Modifier.padding(WsTheme.spacing.screenHorizontal),
+          variant = WsSkeletonVariant.Grid,
+          count = 6,
+          columns = 2
+        )
 
-        sharedViewModel.refillState.isEmpty() -> {
-          Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-          ) {
-            Image(
-              painter = painterResource(R.drawable.empty),
-              contentDescription = "ScanBanner",
-              modifier = Modifier
-                .width(320.dp)
-                .height(320.dp),
-              contentScale = ContentScale.Fit,
-            )
-            Text(
-              stringResource(R.string.empty_data),
-              fontSize = 24.sp,
-              color = Colors.BluePrimary,
-              fontWeight = FontWeight.Medium,
-              fontFamily = ibmpiexsansthailooped
-            )
-          }
-        }
+        RefillContent.Empty -> WsEmptyState(title = stringResource(R.string.empty_data))
 
-        else -> {
+        RefillContent.Content -> {
           var searchText by remember { mutableStateOf("") }
+          val refillList = sharedViewModel.refillState
 
-          val filteredList = sharedViewModel.refillState.filter {
-            it.drugName?.contains(searchText, ignoreCase = true) == true ||
-                    it.inventoryPosition.toString().contains(searchText)
+          val filteredList = remember(refillList, searchText) {
+            refillList.filter {
+              it.drugName?.contains(searchText, ignoreCase = true) == true ||
+                it.inventoryPosition.toString().contains(searchText)
+            }
+          }
+          val lowCount = remember(refillList) {
+            refillList.count { it.inventoryQty <= it.inventoryMin }
           }
 
-          Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-              modifier = Modifier
-                .fillMaxSize()
-                .pullRefresh(pullRefreshState)
-            ) {
-              OutlinedTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
-                label = { Text(stringResource(R.string.search_drug)) },
-                modifier = Modifier
-                  .padding(horizontal = 14.dp, vertical = 8.dp)
-                  .fillMaxWidth()
-                  .height(60.dp),
-                shape = RoundedCornerShape(RoundRadius.Large),
-                textStyle = TextStyle(fontSize = 20.sp),
-                leadingIcon = {
-                  Icon(
-                    painter = painterResource(R.drawable.search_24px),
-                    contentDescription = "Search Icon",
-                    tint = Colors.BlueGrey40,
-                    modifier = Modifier.size(32.dp)
-                  )
-                },
-                trailingIcon = {
-                  if (searchText.isNotEmpty()) {
-                    IconButton(
-                      onClick = { searchText = "" },
-                      modifier = Modifier.padding(end = 8.dp)
-                    ) {
-                      Icon(
-                        painter = painterResource(R.drawable.close_24px),
-                        contentDescription = "Clear Search",
-                        tint = Colors.BlueGrey40,
-                        modifier = Modifier.size(32.dp)
-                      )
-                    }
-                  }
-                },
-                singleLine = true,
-                maxLines = 1,
-                keyboardActions = KeyboardActions(
-                  onDone = {
-                    hideKeyboard()
-                  }),
-                colors = TextFieldDefaults.colors(
-                  focusedTextColor = Colors.BlueSecondary,
-                  focusedIndicatorColor = Colors.BlueSecondary,
-                  unfocusedIndicatorColor = Colors.BlueSecondary.copy(alpha = 0.3f),
-                  focusedLabelColor = Colors.BlueSecondary,
-                  unfocusedLabelColor = Colors.BlueGrey40,
-                  cursorColor = Colors.BlueSecondary,
-                  focusedContainerColor = Color.Transparent,
-                  unfocusedContainerColor = Color.Transparent,
-                  disabledContainerColor = Color.Transparent,
-                  errorContainerColor = Color.Transparent
-                )
-              )
-
-              LazyColumn(
-                modifier = Modifier
-                  .fillMaxSize()
-                  .padding(top = 8.dp)
+          PullToRefreshBox(
+            isRefreshing = sharedViewModel.isLoading,
+            onRefresh = {
+              sharedViewModel.fetchRefill()
+              pullState = true
+            },
+            modifier = Modifier.fillMaxSize()
+          ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+              Column(
+                modifier = Modifier.padding(
+                  horizontal = WsTheme.spacing.screenHorizontal,
+                  vertical = WsTheme.spacing.sm
+                ),
+                verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
               ) {
-                itemsIndexed(filteredList) { index, item ->
-                  AnimatedCardItem(index, item, navController, sharedViewModel, filteredList)
+                WsSearchField(
+                  query = searchText,
+                  onQueryChange = { searchText = it },
+                  placeholder = stringResource(R.string.search_drug),
+                  onSearch = hideKeyboard,
+                  modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)) {
+                  CountChip(
+                    label = stringResource(R.string.ui4_refill_summary_total),
+                    count = refillList.size,
+                    tone = WsTone.Info,
+                    modifier = Modifier.weight(1f)
+                  )
+                  CountChip(
+                    label = stringResource(R.string.ui4_refill_summary_low),
+                    count = lowCount,
+                    tone = if (lowCount > 0) WsTone.Warning else WsTone.Success,
+                    modifier = Modifier.weight(1f)
+                  )
+                }
+              }
+
+              if (filteredList.isEmpty()) {
+                WsEmptyState(title = stringResource(R.string.ui4_refill_no_match))
+              } else {
+                RefillGrid(filteredList) { item ->
+                  sharedViewModel.selectDrug(item)
+                  navController.navigate(Routes.RefillDrug.route)
                 }
               }
             }
           }
-
-          PullRefreshIndicator(
-            refreshing = sharedViewModel.isLoading,
-            state = pullRefreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            backgroundColor = Colors.BlueGrey120,
-            contentColor = Colors.BluePrimary,
-            scale = true,
-          )
         }
       }
     }
+  }
+}
+
+@Composable
+private fun RefillGrid(items: List<RefillModel>, onItemClick: (RefillModel) -> Unit) {
+  LazyVerticalGrid(
+    columns = GridCells.Adaptive(minSize = 420.dp),
+    modifier = Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(
+      start = WsTheme.spacing.screenHorizontal,
+      end = WsTheme.spacing.screenHorizontal,
+      bottom = WsTheme.spacing.lg
+    ),
+    verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm),
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+  ) {
+    items(items = items, key = { it.inventoryId }) { item ->
+      RefillItemCard(
+        item = item,
+        onClick = { onItemClick(item) },
+        modifier = Modifier.animateItem()
+      )
+    }
+  }
+}
+
+@Composable
+private fun CountChip(
+  label: String,
+  count: Int,
+  tone: WsTone,
+  modifier: Modifier = Modifier
+) {
+  val colors = WsTheme.colors
+  Row(
+    modifier = modifier
+      .background(colors.container(tone), WsTheme.shapes.card)
+      .padding(horizontal = WsTheme.spacing.md, vertical = WsTheme.spacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(WsTheme.spacing.sm)
+  ) {
+    WsAnimatedCounter(
+      count = count,
+      style = WsTheme.typography.numeralSmall,
+      color = colors.onContainer(tone)
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelLarge,
+      color = colors.onContainer(tone)
+    )
   }
 }

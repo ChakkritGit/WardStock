@@ -2,56 +2,58 @@ package com.thanes.wardstock.ui.components.loading
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.thanes.wardstock.ui.theme.Colors
 import com.thanes.wardstock.R
-import com.thanes.wardstock.ui.theme.ibmpiexsansthailooped
+import com.thanes.wardstock.ui.theme.WsTheme
 
+/** Blocking spinner dialog shown while [isRemoving] (any busy operation). */
 @Composable
 fun LoadingDialog(isRemoving: Boolean) {
   if (isRemoving) {
-    AlertDialog(
+    Dialog(
+      onDismissRequest = {},
       properties = DialogProperties(
         dismissOnBackPress = false,
-        dismissOnClickOutside = false,
-        usePlatformDefaultWidth = true
-      ),
-      icon = {
+        dismissOnClickOutside = false
+      )
+    ) {
+      Surface(
+        shape = WsTheme.shapes.dialog,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = WsTheme.elevation.overlay
+      ) {
         Column(
+          modifier = Modifier.padding(
+            horizontal = WsTheme.spacing.xl,
+            vertical = WsTheme.spacing.lg
+          ),
           horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(24.dp)
+          verticalArrangement = Arrangement.spacedBy(WsTheme.spacing.md)
         ) {
           CircularProgressIndicator(
-            color = Colors.BlueGrey100,
+            color = WsTheme.colors.action,
             strokeWidth = 4.dp,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(WsTheme.spacing.iconXl)
           )
           Text(
-            stringResource(R.string.is_Loading),
-            color = Colors.BlueGrey100,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = ibmpiexsansthailooped
+            text = stringResource(R.string.is_Loading),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
           )
         }
-      },
-      text = {},
-      onDismissRequest = {},
-      confirmButton = {},
-      dismissButton = {},
-      containerColor = Color.Transparent
-    )
+      }
+    }
   }
 }
