@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.thanes.wardstock.services.machine.Dispense
 import com.thanes.wardstock.services.rabbit.RabbitMQService
+import com.thanes.wardstock.services.simulator.SimulatorFactory
 import com.thanes.wardstock.services.usb.SerialPortManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,13 @@ class App : Application() {
 
   private var _dispenseService: Dispense? = null
   val dispenseService: Dispense? get() = _dispenseService
+
+  /**
+   * true only in debug builds when the real serial ports could not be opened and [dispenseService]
+   * runs against the simulated machine. Always false in release builds.
+   */
+  var isSimulatedMachine by mutableStateOf(false)
+    private set
 
   var isInitialized by mutableStateOf(false)
     private set
@@ -69,6 +77,7 @@ class App : Application() {
           Log.d("App", "Serial port connected and dispense service initialized")
         } else {
           Log.e("App", "Failed to connect serial ports")
+          startSimulatedMachineIfAvailable()
         }
       } catch (e: Exception) {
         Log.e("App", "Error initializing serial ports: ${e.message}")
@@ -85,6 +94,17 @@ class App : Application() {
     }
 
     isInitialized = true
+  }
+
+  /**
+   * Debug builds only (the release [SimulatorFactory] returns null): runs [Dispense] against a
+   * simulated machine so the dispense flow can be exercised without hardware.
+   */
+  private fun startSimulatedMachineIfAvailable() {
+    val simulator = SimulatorFactory.create() ?: return
+    _dispenseService = Dispense.getInstance(simulator)
+    isSimulatedMachine = true
+    Log.e("App", "!!! SIMULATED MACHINE ACTIVE: real serial ports unavailable, nothing is physically dispensed !!!")
   }
 
   override fun onTerminate() {

@@ -6,7 +6,8 @@ import com.thanes.wardstock.services.machine.MachineProtocol.DISPENSE_STATUS_TIM
 import com.thanes.wardstock.services.machine.MachineProtocol.DOOR_MOVEMENT_TIMEOUT_MS
 import com.thanes.wardstock.services.machine.MachineProtocol.LIFT_MOVEMENT_TIMEOUT_MS
 import com.thanes.wardstock.services.machine.MachineProtocol.MAX_TTY_RETRY
-import com.thanes.wardstock.services.usb.SerialPortManager
+import androidx.annotation.VisibleForTesting
+import com.thanes.wardstock.services.usb.SerialPortGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -22,9 +23,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.coroutines.CoroutineContext
 
-/** Where the current dispense sequence is. Waiting steps are the ones with an armed timeout. */
-internal enum class DispenseStep {
+/**
+ * Where the current dispense sequence is (see [Dispense.step]). Waiting steps are the ones with an
+ * armed timeout. [READY] means idle: no dispense is running.
+ */
+enum class DispenseStep {
   READY,
   LOCKING_RACK,
   OPENING_DOOR,
@@ -41,8 +49,31 @@ internal enum class DispenseStep {
   DONE
 }
 
+/**
+ * How many items of the current [Dispense.sendToMachine] call the machine has finished.
+ * [itemsDone] counts every item the VMC reported a status for (dispensed or not), so
+ * `itemsDone / quantity` is a plain progress fraction. Both are 0 when no dispense is running.
+ */
+data class DispenseProgress(val itemsDone: Int, val quantity: Int) {
+  companion object {
+    val IDLE = DispenseProgress(0, 0)
+  }
+}
+
+/**
+ * Drives one dispense at a time on the machine. Obtain it with [getInstance].
+ *
+ * UI observation (read-only, pure additions to the dispense logic):
+ *  - [step]: current [DispenseStep]; [DispenseStep.READY] when idle. Updated on every step change.
+ *  - [itemProgress]: [DispenseProgress] (items finished / quantity) of the running call, or
+ *    [DispenseProgress.IDLE] when idle.
+ *
+ * @param ioContext context the run coroutines (serial event handling, timeouts) execute on.
+ *   Production uses [Dispatchers.IO]; tests pass a test dispatcher to get virtual time.
+ */
 class Dispense private constructor(
-  private val serialPortManager: SerialPortManager
+  private val serialPortManager: SerialPortGateway,
+  private val ioContext: CoroutineContext
 ) {
   /** Serializes whole operations (dispense, test tools). Callers wait their turn. */
   private val operationMutex = Mutex()
@@ -53,24 +84,45 @@ class Dispense private constructor(
   private var currentTtyS1CommNo: Int = 0
   private var commandRetryCount: Int = 0
 
-  @Volatile
-  private var progress: DispenseStep = DispenseStep.READY
+  private val _step = MutableStateFlow(DispenseStep.READY)
+
+  /** Current step of the dispense sequence; [DispenseStep.READY] when idle. */
+  val step: StateFlow<DispenseStep> = _step.asStateFlow()
+
+  private val _itemProgress = MutableStateFlow(DispenseProgress.IDLE)
+
+  /** Items finished out of the requested quantity for the running call; idle = 0 / 0. */
+  val itemProgress: StateFlow<DispenseProgress> = _itemProgress.asStateFlow()
+
+  /** Mirrors [step]; every assignment in the state machine publishes the new step. */
+  private var progress: DispenseStep
+    get() = _step.value
+    set(value) {
+      _step.value = value
+    }
 
   companion object {
     @Volatile
     private var INSTANCE: Dispense? = null
     private const val TAG = "Dispense"
 
-    fun getInstance(serialPortManager: SerialPortManager): Dispense {
+    fun getInstance(serialPortManager: SerialPortGateway): Dispense {
       return INSTANCE ?: synchronized(this) {
-        INSTANCE ?: Dispense(serialPortManager).also { INSTANCE = it }
+        INSTANCE ?: Dispense(serialPortManager, Dispatchers.IO).also { INSTANCE = it }
       }
     }
+
+    /** Creates an independent instance (no singleton) for unit tests. */
+    @VisibleForTesting
+    internal fun createForTest(
+      serialPortManager: SerialPortGateway,
+      ioContext: CoroutineContext
+    ): Dispense = Dispense(serialPortManager, ioContext)
   }
 
   /** State of one sendToMachine call. Late callbacks from a finished run check [finished]. */
-  private class DispenseRun(val quantity: Int, val position: Int) {
-    val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+  private class DispenseRun(val quantity: Int, val position: Int, ioContext: CoroutineContext) {
+    val scope = CoroutineScope(ioContext + SupervisorJob())
 
     /** true = every item dispensed, false = any failure. Completed exactly once. */
     val result = CompletableDeferred<Boolean>()
@@ -117,10 +169,11 @@ class Dispense private constructor(
       return false
     }
 
-    val run = DispenseRun(dispenseQty, position)
+    val run = DispenseRun(dispenseQty, position, ioContext)
     var success = false
     try {
       resetInternalState()
+      _itemProgress.value = DispenseProgress(0, dispenseQty)
       Log.i(TAG, "Starting dispense: qty=$dispenseQty position=$position")
 
       val overallTimeoutMs = MachineProtocol.overallTimeoutFor(dispenseQty)
@@ -151,6 +204,7 @@ class Dispense private constructor(
           Log.w(TAG, "Dispense ended unsuccessfully at step $stepAtEnd; no shutdown needed.")
         }
         progress = DispenseStep.READY
+        _itemProgress.value = DispenseProgress.IDLE
         Log.i(TAG, "Dispense finished: success=$success")
       }
     }
@@ -411,6 +465,7 @@ class Dispense private constructor(
       Log.e(TAG, "Item ${run.itemIndex + 1}/${run.quantity} NOT dispensed. Status byte: $status")
     }
     run.itemIndex++
+    _itemProgress.value = DispenseProgress(run.itemIndex, run.quantity)
 
     if (run.itemIndex < run.quantity) {
       delay(200)
@@ -619,7 +674,7 @@ class Dispense private constructor(
 
     val responseChannel = Channel<ByteArray>(Channel.CONFLATED)
 
-    val listenerJob = CoroutineScope(Dispatchers.IO).launch {
+    val listenerJob = CoroutineScope(ioContext).launch {
       serialPortManager.startReadingSerialttyS1 { data ->
         val responseHex = MachineProtocol.toHex(data)
 

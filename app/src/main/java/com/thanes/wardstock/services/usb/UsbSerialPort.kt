@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-class SerialPortManager private constructor(context: Context) {
+class SerialPortManager private constructor(context: Context) : SerialPortGateway {
   private val appContext: Context = context.applicationContext
 
   private var fdS1: Int = -1
@@ -109,7 +109,7 @@ class SerialPortManager private constructor(context: Context) {
     }
   }
 
-  fun writeSerialttyS1Raw(cmdBytes: ByteArray): Boolean {
+  override fun writeSerialttyS1Raw(cmdBytes: ByteArray): Boolean {
     if (!isConnected || fdS1 < 0) {
       Log.e(TAG, "Cannot write to ttyS1: Port not connected or invalid FD.")
       return false
@@ -123,7 +123,7 @@ class SerialPortManager private constructor(context: Context) {
     }
   }
 
-  fun writeSerialttyS2(command: String): Boolean {
+  override fun writeSerialttyS2(command: String): Boolean {
     if (!isConnected || fdS2 < 0) {
       Log.e(TAG, "Cannot write to ttyS2: Port not connected or invalid FD.")
       return false
@@ -138,7 +138,7 @@ class SerialPortManager private constructor(context: Context) {
     }
   }
 
-  fun startReadingSerialttyS1(onDataReceived: (ByteArray) -> Unit): Boolean {
+  override fun startReadingSerialttyS1(onDataReceived: (ByteArray) -> Unit): Boolean {
     if (!isConnected || fdS1 < 0) {
       Log.w(TAG, "Cannot start reading ttyS1: Not connected.")
       return false
@@ -160,7 +160,7 @@ class SerialPortManager private constructor(context: Context) {
     return true
   }
 
-  fun startReadingSerialttyS2(onDataReceived: (ByteArray) -> Unit): Boolean {
+  override fun startReadingSerialttyS2(onDataReceived: (ByteArray) -> Unit): Boolean {
     if (!isConnected || fdS2 < 0) {
       Log.w(TAG, "Cannot start reading ttyS2: Not connected.")
       return false
@@ -182,13 +182,13 @@ class SerialPortManager private constructor(context: Context) {
     return true
   }
 
-  fun writeSerialttyS1Ack(): Boolean {
+  override fun writeSerialttyS1Ack(): Boolean {
     val ackBytes =
       byteArrayOf(0xfa.toByte(), 0xfb.toByte(), 0x42.toByte(), 0x00.toByte(), 0x43.toByte())
     return writeSerialttyS1Raw(ackBytes)
   }
 
-  fun createSerialttyS1Command(
+  override fun createSerialttyS1Command(
     slot: Int,
     communicationNumber: Int,
     enableDropSensor: Boolean,
@@ -215,7 +215,7 @@ class SerialPortManager private constructor(context: Context) {
   }
 
   fun resetRunning() = saveRunning(1)
-  fun getRunning(): Int = prefs.getInt(PREF_RUNNING, 1)
-  fun saveRunning(value: Int) = prefs.edit { putInt(PREF_RUNNING, value) }
-  fun isConnected(): Boolean = isConnected
+  override fun getRunning(): Int = prefs.getInt(PREF_RUNNING, 1)
+  override fun saveRunning(value: Int) = prefs.edit { putInt(PREF_RUNNING, value) }
+  override fun isConnected(): Boolean = isConnected
 }

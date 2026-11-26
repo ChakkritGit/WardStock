@@ -111,6 +111,13 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
 
+  testOptions {
+    unitTests {
+      // android.util.Log is used by production code; make it a no-op in JVM unit tests.
+      isReturnDefaultValues = true
+    }
+  }
+
   buildFeatures {
     compose = true
   }
@@ -164,6 +171,7 @@ dependencies {
   implementation(files("libs/jna.jar"))
 
   testImplementation(libs.junit)
+  testImplementation(libs.kotlinx.coroutines.test)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -154,6 +154,22 @@ fun DispenseTestToolList(navController: NavHostController) {
   }
 }
 
+/** Shown only when the dispense service runs against the debug simulator, not a real machine. */
+@Composable
+private fun SimulatorBanner() {
+  Text(
+    text = "SIMULATOR — ไม่ได้ต่อเครื่องจริง",
+    color = Color.White,
+    fontSize = 18.sp,
+    fontWeight = FontWeight.Bold,
+    textAlign = TextAlign.Center,
+    modifier = Modifier
+      .fillMaxWidth()
+      .background(Color(0xFFD32F2F))
+      .padding(vertical = 8.dp)
+  )
+}
+
 @Composable
 fun DispenseTestTool(navController: NavHostController, context: Context) {
   val app = context.applicationContext as App
@@ -161,15 +177,18 @@ fun DispenseTestTool(navController: NavHostController, context: Context) {
 
   Scaffold(
     topBar = {
-      AppBar(
-        title = stringResource(R.string.dispense_test_tool),
-        onBack = {
-          if (canClick) {
-            canClick = false
-            navController.popBackStack()
+      Column {
+        AppBar(
+          title = stringResource(R.string.dispense_test_tool),
+          onBack = {
+            if (canClick) {
+              canClick = false
+              navController.popBackStack()
+            }
           }
-        }
-      )
+        )
+        if (app.isSimulatedMachine) SimulatorBanner()
+      }
     },
     containerColor = Colors.BlueGrey100
   ) { innerPadding ->
